@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+
+# Local DB / static
+db.sqlite3
+staticfiles/
+
+# Secrets / local config
+.env
+.env.local
+
+# VCS / editor
+.git/
+.gitignore
+*.md
+.vscode/
+.idea/

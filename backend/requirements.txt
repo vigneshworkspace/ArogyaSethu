@@ -1,0 +1,35 @@
+# Arogya Sethu — Django backend pinned dependencies
+# Core framework
+Django==5.0.6
+djangorestframework==3.15.2
+
+# Auth (JWT for the Vite SPA + future SMS channel)
+djangorestframework-simplejwt==5.3.1
+
+# API contract: camelCase JSON to match frontend types.ts
+djangorestframework-camel-case==1.4.2
+
+# Filtering / search (doctors by speciality & city)
+django-filter==24.2
+
+# OpenAPI / Swagger docs
+drf-spectacular==0.27.2
+
+# CORS for the Vite dev server + deployed frontend
+django-cors-headers==4.3.1
+
+# 12-factor config
+django-environ==0.11.2
+dj-database-url==2.2.0
+
+# Database driver
+psycopg2-binary==2.9.9
+
+# Production server + static files
+gunicorn==22.0.0
+whitenoise==6.7.0
+
+# AI engine (Google GenAI, new unified SDK: `from google import genai`).
+# Optional at runtime — AIService falls back to a safe canned reply if the
+# package is missing or GEMINI_API_KEY is unset.
+google-genai==1.2.0

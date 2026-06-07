@@ -1,0 +1,114 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - banner [ref=e4]:
+      - generic [ref=e5]:
+        - button "Arogya Sethu" [ref=e6] [cursor=pointer]:
+          - img [ref=e8]
+          - generic [ref=e10]: Arogya Sethu
+        - navigation [ref=e11]:
+          - button "Home" [ref=e12] [cursor=pointer]
+          - button "Features" [ref=e13] [cursor=pointer]
+          - button "About Us" [ref=e14] [cursor=pointer]
+          - button "For Patients" [ref=e15] [cursor=pointer]
+          - button "Contact" [ref=e16] [cursor=pointer]
+        - generic [ref=e17]:
+          - button "Select language" [ref=e19] [cursor=pointer]:
+            - img [ref=e20]
+          - button "Login" [ref=e23] [cursor=pointer]
+    - main [ref=e24]:
+      - generic [ref=e26]:
+        - generic [ref=e27]:
+          - generic [ref=e28]: Rural telehealth network
+          - heading "Your AI-Powered Health Companion" [level=1] [ref=e29]
+          - paragraph [ref=e30]: Arogya Sethu connects you with AI-powered tools and healthcare professionals to manage your well-being effortlessly.
+          - generic [ref=e31]:
+            - button "Access Your Dashboard" [ref=e32] [cursor=pointer]:
+              - text: Access Your Dashboard
+              - img [ref=e33]
+            - generic [ref=e35]: Live · 24 / 7 access
+          - generic [ref=e37]:
+            - generic [ref=e38]:
+              - generic [ref=e39]: 600+
+              - generic [ref=e40]: Villages connected
+            - generic [ref=e41]:
+              - generic [ref=e42]: 150+
+              - generic [ref=e43]: Specialist doctors
+            - generic [ref=e44]:
+              - generic [ref=e45]: "13"
+              - generic [ref=e46]: Indian languages
+        - generic [ref=e47]:
+          - generic [ref=e53]: Care console
+          - generic [ref=e54]:
+            - generic [ref=e55]:
+              - img [ref=e57]
+              - generic [ref=e60]:
+                - generic [ref=e61]: Dr. Emily Carter
+                - generic [ref=e62]: VIDEO CONSULT · CONNECTING
+              - generic [ref=e63]: Online
+            - generic [ref=e65]:
+              - img [ref=e67]
+              - generic [ref=e70]:
+                - generic [ref=e71]: Blood Pressure
+                - generic [ref=e72]: REF · 90–120 / 60–80
+              - generic [ref=e73]: 118/76
+            - generic [ref=e74]:
+              - img [ref=e76]
+              - generic [ref=e78]:
+                - generic [ref=e79]: AI Symptom Check
+                - generic [ref=e80]: 3 GUIDED QUESTIONS · 40 SEC
+              - generic [ref=e81]: OK
+      - generic [ref=e83]:
+        - generic [ref=e84]:
+          - generic [ref=e85]: A New Era of Digital Health
+          - heading "Our integrated platform provides the tools you need for a seamless healthcare experience." [level=2] [ref=e86]
+        - generic [ref=e87]:
+          - generic [ref=e88]:
+            - generic [ref=e89]: "01"
+            - img [ref=e91]
+            - heading "MedChat AI" [level=3] [ref=e94]
+            - paragraph [ref=e95]: Get answers to your general health questions from our intelligent AI assistant, available 24/7.
+          - generic [ref=e96]:
+            - generic [ref=e97]: "02"
+            - img [ref=e99]
+            - heading "AI Symptom Checker" [level=3] [ref=e103]
+            - paragraph [ref=e104]: Describe your symptoms and receive a general analysis to better understand your health.
+          - generic [ref=e105]:
+            - generic [ref=e106]: "03"
+            - img [ref=e108]
+            - heading "Find a Doctor" [level=3] [ref=e111]
+            - paragraph [ref=e112]: Easily search for doctors, view their specialties and availability, and connect for consultations.
+          - generic [ref=e113]:
+            - generic [ref=e114]: "04"
+            - img [ref=e116]
+            - heading "Health Records" [level=3] [ref=e119]
+            - paragraph [ref=e120]: Access your complete medical history, including visit summaries and medications, all in one place.
+      - generic [ref=e122]:
+        - generic [ref=e123]: Start today
+        - heading "Quality care, no matter how far the road." [level=2] [ref=e124]
+        - paragraph [ref=e125]: Sign in to reach a doctor, run an AI symptom check, or open your health records — all in your language.
+        - button "Access Your Dashboard" [ref=e126] [cursor=pointer]:
+          - text: Access Your Dashboard
+          - img [ref=e127]
+    - contentinfo [ref=e129]:
+      - generic [ref=e130]:
+        - generic [ref=e131]:
+          - generic [ref=e132]:
+            - generic [ref=e133] [cursor=pointer]:
+              - img [ref=e135]
+              - generic [ref=e137]: Arogya Sethu
+            - paragraph [ref=e138]: Bridging rural communities and qualified doctors through secure video consultations, AI health guidance, and unified records — care that travels the last mile.
+          - generic [ref=e139]:
+            - link "Facebook" [ref=e140] [cursor=pointer]:
+              - /url: "#"
+              - img [ref=e141]
+            - link "Twitter" [ref=e143] [cursor=pointer]:
+              - /url: "#"
+              - img [ref=e144]
+            - link "LinkedIn" [ref=e146] [cursor=pointer]:
+              - /url: "#"
+              - img [ref=e147]
+        - generic [ref=e149]:
+          - paragraph [ref=e150]: © 2026 AROGYA SETHU · All rights reserved.
+          - generic [ref=e151]: General health information — not a substitute for professional medical advice.
+  - generic:
+    - img

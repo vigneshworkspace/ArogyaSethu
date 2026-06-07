@@ -1,0 +1,107 @@
+import { Patient, Consultation, ConsultationStatus, InventoryItem, Doctor, DoctorStatus } from '../types';
+
+export const mockPatients: Patient[] = [
+  { id: 'p1', name: 'John Doe', mrn: 'MRN001', age: 45, gender: 'Male', location: 'New York, NY', phone: '555-0101', email: 'john.doe@example.com' },
+  { id: 'p2', name: 'Jane Smith', mrn: 'MRN002', age: 32, gender: 'Female', location: 'Los Angeles, CA', phone: '555-0102', email: 'jane.smith@example.com' },
+  { id: 'p3', name: 'Robert Johnson', mrn: 'MRN003', age: 58, gender: 'Male', location: 'Chicago, IL', phone: '555-0103', email: 'robert.j@example.com' },
+  { id: 'p4', name: 'Maria Garcia', mrn: 'MRN004', age: 29, gender: 'Female', location: 'Houston, TX', phone: '555-0104', email: 'maria.g@example.com' },
+  { id: 'p5', name: 'David Lee', mrn: 'MRN005', age: 67, gender: 'Male', location: 'Phoenix, AZ', phone: '555-0105', email: 'david.lee@example.com' },
+  { id: 'p6', name: 'Emily White', mrn: 'MRN006', age: 41, gender: 'Female', location: 'Philadelphia, PA', phone: '555-0106', email: 'emily.w@example.com' },
+];
+
+export const mockConsultations: Consultation[] = [
+  {
+    id: 'c1',
+    title: 'Follow-up Checkup',
+    patientName: 'John Doe',
+    patientId: 'p1',
+    doctor: 'Emily Carter',
+    date: 'July 20, 2024',
+    time: '10:00 AM',
+    room: 'Clinic Room A',
+    status: ConsultationStatus.Completed,
+    complaint: 'Persistent cough and fatigue.',
+    notes: 'Prescribed new medication. Follow up in 2 weeks.'
+  },
+  {
+    id: 'c2',
+    title: 'Annual Physical Exam',
+    patientName: 'Jane Smith',
+    patientId: 'p2',
+    doctor: 'Emily Carter',
+    date: 'July 22, 2024',
+    time: '02:30 PM',
+    room: 'Clinic Room B',
+    status: ConsultationStatus.Planned,
+    complaint: 'General wellness check.',
+  },
+  {
+    id: 'c3',
+    title: 'Consultation for Knee Pain',
+    patientName: 'Robert Johnson',
+    patientId: 'p3',
+    doctor: 'Emily Carter',
+    date: 'July 21, 2024',
+    time: '11:00 AM',
+    room: 'Clinic Room A',
+    status: ConsultationStatus.InProgress,
+    complaint: 'Sharp pain in the right knee after a fall.',
+    notes: 'X-ray ordered.'
+  },
+  {
+    id: 'c4',
+    title: 'Dermatology Consultation',
+    patientName: 'Maria Garcia',
+    patientId: 'p4',
+    doctor: 'Emily Carter',
+    date: 'July 25, 2024',
+    time: '09:00 AM',
+    room: 'Clinic Room C',
+    status: ConsultationStatus.Planned,
+    complaint: 'Unusual skin rash on arms.',
+  }
+];
+
+export const mockDoctors: Doctor[] = [
+    { id: 'd1', name: 'Dr. Sarah Chen', speciality: 'Cardiologist', hospitalName: 'Metropolis General', city: 'Metropolis', status: DoctorStatus.Free },
+    { id: 'd2', name: 'Dr. Michael Ramirez', speciality: 'Neurologist', hospitalName: 'Metropolis General', city: 'Metropolis', status: DoctorStatus.Busy },
+    { id: 'd3', name: 'Dr. Jessica Patel', speciality: 'Pediatrician', hospitalName: 'City Children\'s Hospital', city: 'Metropolis', status: DoctorStatus.Free },
+    { id: 'd4', name: 'Dr. David Rodriguez', speciality: 'Orthopedic Surgeon', hospitalName: 'Metropolis General', city: 'Metropolis', status: DoctorStatus.Unavailable },
+    { id: 'd5', name: 'Dr. Linda Harris', speciality: 'Dermatologist', hospitalName: 'Central City Medical', city: 'Central City', status: DoctorStatus.Free },
+    { id: 'd6', name: 'Dr. Kevin Lee', speciality: 'General Practitioner', hospitalName: 'Northtown Clinic', city: 'Northtown', status: DoctorStatus.Busy },
+    { id: 'd7', name: 'Dr. Olivia Martinez', speciality: 'Oncologist', hospitalName: 'St. Jude\'s Medical Center', city: 'Central City', status: DoctorStatus.Free },
+    { id: 'd8', name: 'Dr. Ben Carter', speciality: 'Gastroenterologist', hospitalName: 'Bayview Hospital', city: 'Bayview', status: DoctorStatus.Unavailable },
+];
+
+export const mockInventory: InventoryItem[] = [
+    { id: 'med1', name: 'Paracetamol', brand: 'Generic', category: 'Analgesic', quantity: 150, price: 5.99, lowStockThreshold: 50 },
+    { id: 'med2', name: 'Ibuprofen 200mg', brand: 'Advil', category: 'NSAID', quantity: 80, price: 8.50, lowStockThreshold: 40 },
+    { id: 'med3', name: 'Amoxicillin 500mg', brand: 'Generic', category: 'Antibiotic', quantity: 45, price: 12.75, lowStockThreshold: 30 },
+    { id: 'med4', name: 'Lisinopril 10mg', brand: 'Zestril', category: 'Antihypertensive', quantity: 120, price: 15.20, lowStockThreshold: 50 },
+    { id: 'med5', name: 'Metformin 500mg', brand: 'Glucophage', category: 'Antidiabetic', quantity: 200, price: 10.00, lowStockThreshold: 100 },
+    { id: 'med6', name: 'Atorvastatin 20mg', brand: 'Lipitor', category: 'Statin', quantity: 90, price: 25.50, lowStockThreshold: 40 },
+    { id: 'med7', name: 'Cetirizine 10mg', brand: 'Zyrtec', category: 'Antihistamine', quantity: 180, price: 14.99, lowStockThreshold: 60 },
+    { id: 'med8', name: 'Omeprazole 20mg', brand: 'Prilosec', category: 'PPI', quantity: 60, price: 22.00, lowStockThreshold: 30 },
+    { id: 'med9', name: 'Aspirin 81mg', brand: 'Bayer', category: 'Analgesic', quantity: 300, price: 6.25, lowStockThreshold: 100 },
+    { id: 'med10', name: 'Losartan 50mg', brand: 'Cozaar', category: 'Antihypertensive', quantity: 70, price: 18.90, lowStockThreshold: 30 },
+    { id: 'med11', name: 'Gabapentin 300mg', brand: 'Neurontin', category: 'Anticonvulsant', quantity: 55, price: 30.10, lowStockThreshold: 25 },
+    { id: 'med12', name: 'Hydrochlorothiazide 25mg', brand: 'Microzide', category: 'Diuretic', quantity: 110, price: 9.70, lowStockThreshold: 50 },
+    { id: 'med13', name: 'Sertraline 50mg', brand: 'Zoloft', category: 'Antidepressant', quantity: 35, price: 28.00, lowStockThreshold: 20 },
+    { id: 'med14', name: 'Furosemide 40mg', brand: 'Lasix', category: 'Diuretic', quantity: 25, price: 11.50, lowStockThreshold: 30 },
+    { id: 'med15', name: 'Tylenol Extra Strength', brand: 'Tylenol', category: 'Analgesic', quantity: 250, price: 11.99, lowStockThreshold: 80 },
+    { id: 'med16', name: 'Azithromycin 250mg', brand: 'Z-Pak', category: 'Antibiotic', quantity: 15, price: 19.99, lowStockThreshold: 10 },
+    { id: 'med17', name: 'Montelukast 10mg', brand: 'Singulair', category: 'Antiasthmatic', quantity: 65, price: 35.40, lowStockThreshold: 30 },
+    { id: 'med18', name: 'Meloxicam 15mg', brand: 'Mobic', category: 'NSAID', quantity: 40, price: 24.80, lowStockThreshold: 20 },
+    { id: 'med19', name: 'Clopidogrel 75mg', brand: 'Plavix', category: 'Antiplatelet', quantity: 85, price: 40.00, lowStockThreshold: 40 },
+    { id: 'med20', name: 'Pantoprazole 40mg', brand: 'Protonix', category: 'PPI', quantity: 75, price: 21.30, lowStockThreshold: 30 },
+    { id: 'med21', name: 'Warfarin 5mg', brand: 'Coumadin', category: 'Anticoagulant', quantity: 20, price: 13.60, lowStockThreshold: 15 },
+    { id: 'med22', name: 'Prednisone 10mg', brand: 'Generic', category: 'Corticosteroid', quantity: 50, price: 7.80, lowStockThreshold: 20 },
+    { id: 'med23', name: 'Tramadol 50mg', brand: 'Ultram', category: 'Opioid Analgesic', quantity: 30, price: 16.25, lowStockThreshold: 20 },
+    { id: 'med24', name: 'Levothyroxine 50mcg', brand: 'Synthroid', category: 'Thyroid Hormone', quantity: 140, price: 17.00, lowStockThreshold: 70 },
+    { id: 'med25', name: 'Alprazolam 0.5mg', brand: 'Xanax', category: 'Anxiolytic', quantity: 18, price: 29.50, lowStockThreshold: 10 },
+    { id: 'med26', name: 'Simvastatin 40mg', brand: 'Zocor', category: 'Statin', quantity: 100, price: 23.10, lowStockThreshold: 50 },
+    { id: 'med27', name: 'Amlodipine 5mg', brand: 'Norvasc', category: 'Antihypertensive', quantity: 160, price: 14.50, lowStockThreshold: 80 },
+    { id: 'med28', name: 'Zolpidem 10mg', brand: 'Ambien', category: 'Hypnotic', quantity: 22, price: 33.00, lowStockThreshold: 15 },
+    { id: 'med29', name: 'Citalopram 20mg', brand: 'Celexa', category: 'Antidepressant', quantity: 48, price: 26.70, lowStockThreshold: 25 },
+    { id: 'med30', name: 'Benadryl Allergy', brand: 'Benadryl', category: 'Antihistamine', quantity: 95, price: 9.99, lowStockThreshold: 40 },
+];

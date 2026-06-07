@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(cd 'c:\\\\Users\\\\vicky\\\\Desktop\\\\samsung-lap-19-4\\\\samsung-lap-19-4\\\\temp\\\\sih project\\\\arogya-sethu---ai-health-assistant' && Get-ChildItem -Depth 1 -Exclude node_modules,dist,build,.next,.vite,.git | ForEach-Object { $_.Name })",
+      "Bash(mkdir -p \".claude/prds\" && echo created)",
+      "WebFetch(domain:api.anthropic.com)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\vicky\\Desktop\\samsung-lap-19-4\\samsung-lap-19-4\\temp\\sih project\\arogya-sethu---ai-health-assistant\\.claude"
+    ]
+  }
+}

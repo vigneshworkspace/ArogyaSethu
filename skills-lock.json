@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "agora": {
+      "source": "AgoraIO/skills",
+      "sourceType": "github",
+      "skillPath": "skills/agora/SKILL.md",
+      "computedHash": "87cf9cf797c14cd8d99d0b4ba655dbd8d87fcc9ada7e9ada8b3a1c11a09d2125"
+    }
+  }
+}

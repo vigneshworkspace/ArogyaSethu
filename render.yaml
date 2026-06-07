@@ -1,0 +1,50 @@
+# Render deploy blueprint — free web service + free PostgreSQL.
+# Connect this repo in the Render dashboard ("Blueprint" / "New from YAML").
+# Render reads this file, provisions the DB, and deploys the web service.
+#
+# Note: Render's free Postgres expires ~90 days — fine for a portfolio; just
+# re-provision and re-seed when it lapses.
+
+databases:
+  - name: arogya-db
+    plan: free
+    databaseName: arogya
+    user: arogya
+
+services:
+  - type: web
+    name: arogya-sethu-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health/
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      # RENDER_EXTERNAL_HOSTNAME is auto-added to ALLOWED_HOSTS in settings.py,
+      # so ALLOWED_HOSTS can stay minimal here.
+      - key: ALLOWED_HOSTS
+        value: localhost,127.0.0.1
+      - key: DATABASE_URL
+        fromDatabase:
+          name: arogya-db
+          property: connectionString
+      # Set this to your deployed frontend origin once the SPA is hosted.
+      - key: CORS_ALLOWED_ORIGINS
+        value: http://localhost:5173
+      # Seed demo data on first deploy so reviewers can log in immediately.
+      - key: SEED_DEMO
+        value: "1"
+      # AI: optional — leave blank for the canned fallback, or set a real key.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-1.5-flash
+      # Agora: token signing is a STUB; placeholders until wired by the user.
+      - key: AGORA_APP_ID
+        sync: false
+      - key: AGORA_APP_CERTIFICATE
+        sync: false
