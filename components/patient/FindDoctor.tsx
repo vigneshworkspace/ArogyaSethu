@@ -25,36 +25,61 @@ const toUiStatus = (s: DoctorStatus): UiStatus => {
 
 const SPECIALTIES = ['All', 'Cardiologist', 'Neurologist', 'Pediatrician', 'Dermatologist', 'General Practitioner'];
 
-interface DoctorCardProps {
+// Specialty → accent colour token (matches the design's spec-tag palette).
+const SPEC_COLORS: Record<string, string> = {
+    Cardiologist: 'rose', Neurologist: 'violet', Pediatrician: 'sky',
+    'Orthopedic Surgeon': 'amber', Dermatologist: 'green',
+    'General Practitioner': 'primary', Oncologist: 'rose', Psychiatrist: 'violet',
+};
+const specColor = (spec: string): React.CSSProperties => {
+    const c = SPEC_COLORS[spec] || 'primary';
+    return { background: `var(--${c}-soft)`, color: `var(--${c})` };
+};
+
+interface DocRowProps {
     doc: Doctor;
-    onProfile: (doc: Doctor) => void;
     onVideo: (doc: Doctor) => void;
 }
-
-const DoctorCard: React.FC<DoctorCardProps> = ({ doc, onProfile, onVideo }) => {
+const DocRow: React.FC<DocRowProps> = ({ doc, onVideo }) => {
     const status = toUiStatus(doc.status);
     const available = status === 'Available';
     return (
-        <div className="card doc-card">
-            <div className="doc-top">
-                <Avatar name={doc.name} size={48} />
-                <div className="doc-id">
-                    <h4 className="doc-name">{doc.name}</h4>
-                    <div className="doc-spec">{doc.speciality}</div>
-                </div>
-                <StatusPill status={status} />
-            </div>
-            <div className="doc-meta"><Icons.pin size={15} /> {doc.hospitalName} · {doc.city}</div>
-            <div className="doc-actions">
-                <button className="btn btn-ghost btn-sm" onClick={() => onProfile(doc)}>Profile</button>
-                <button
-                    className={`btn btn-sm ${available ? 'btn-primary' : 'btn-disabled'}`}
-                    disabled={!available}
-                    onClick={() => available && onVideo(doc)}
-                >
-                    <Icons.video size={17} /> Video Call
-                </button>
-            </div>
+        <div className="lv-row">
+            <div className="lv-name"><Avatar name={doc.name} size={32} /><span className="nm">{doc.name}</span></div>
+            <div><span className="spec-tag" style={specColor(doc.speciality)}>{doc.speciality}</span></div>
+            <div className="lv-loc"><Icons.pin size={14} /><span>{doc.hospitalName} · {doc.city}</span></div>
+            <StatusPill status={status} />
+            <button
+                className={`btn btn-sm ${available ? 'btn-primary' : 'btn-disabled'}`}
+                disabled={!available}
+                onClick={() => available && onVideo(doc)}
+            >
+                <Icons.video size={15} /> Video Call
+            </button>
+        </div>
+    );
+};
+
+interface DocGroupProps {
+    title: string;
+    docs: Doctor[];
+    onVideo: (doc: Doctor) => void;
+}
+const DocGroup: React.FC<DocGroupProps> = ({ title, docs, onVideo }) => {
+    const [open, setOpen] = useState(true);
+    return (
+        <div className="lv-group">
+            <button className={`lv-group-head ${open ? '' : 'collapsed'}`} onClick={() => setOpen((o) => !o)}>
+                <span className="gcaret"><Icons.chevron size={15} /></span>
+                <span className="gname">{title}</span>
+                <span className="gcount">{docs.length}</span>
+            </button>
+            {open && (docs.length > 0 ? (
+                <>
+                    <div className="lv-head-row"><span>Doctor</span><span>Specialty</span><span>Location</span><span>Status</span><span /></div>
+                    {docs.map((d) => <DocRow key={d.id} doc={d} onVideo={onVideo} />)}
+                </>
+            ) : <p className="empty"><Icons.search size={16} /> No doctors match your search.</p>)}
         </div>
     );
 };
@@ -64,15 +89,18 @@ export const FindDoctor: React.FC<FindDoctorProps> = ({ setActiveView, onStartCa
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState('All');
 
+    const q = query.trim().toLowerCase();
     const match = (d: Doctor) =>
         (filter === 'All' || d.speciality === filter) &&
-        (query.trim() === '' || (d.name + d.speciality + d.hospitalName + d.city).toLowerCase().includes(query.toLowerCase()));
+        (q === '' || (d.name + d.speciality + d.hospitalName + d.city).toLowerCase().includes(q));
 
-    const matched = mockDoctors.filter(match);
-    const town = matched.filter((d) => d.city === 'Metropolis');
-    const nearby = matched.filter((d) => d.city !== 'Metropolis');
+    // One pass: filter + partition into town/nearby.
+    const town: Doctor[] = [];
+    const nearby: Doctor[] = [];
+    for (const d of mockDoctors) {
+        if (match(d)) (d.city === 'Metropolis' ? town : nearby).push(d);
+    }
 
-    const onProfile = (doc: Doctor) => toast(`Opening ${doc.name}'s profile`);
     // Rings the doctor over RTM and takes the patient into the call room.
     // Falls back to navigating into the per-doctor room if App didn't wire a handler.
     const onVideo = (doc: Doctor) => {
@@ -89,39 +117,23 @@ export const FindDoctor: React.FC<FindDoctorProps> = ({ setActiveView, onStartCa
                 <p className="page-sub">Search specialists and book a video consultation.</p>
             </div>
 
-            <div className="search-panel">
-                <div className="field">
-                    <Icons.search size={19} />
+            <div className="lv-top">
+                <div className="lv-search">
+                    <Icons.search size={17} />
                     <input placeholder="Search by name, specialty, or location…" value={query} onChange={(e) => setQuery(e.target.value)} />
                 </div>
-                <button className="btn btn-primary" onClick={() => toast('Searching…')}><Icons.search size={18} /> Search</button>
+                <div className="seg">
+                    <button className="active" title="List"><Icons.list size={16} /></button>
+                    <button title="Board" onClick={() => toast('Board view coming soon')}><Icons.grid size={16} /></button>
+                </div>
             </div>
 
             <div className="filters">{SPECIALTIES.map((s) => (
                 <button key={s} className={`chip ${filter === s ? 'active' : ''}`} onClick={() => setFilter(s)}>{s}</button>
             ))}</div>
 
-            <div className="section">
-                <div className="section-head">
-                    <span style={{ color: 'var(--primary)', display: 'inline-flex' }}><Icons.pin size={19} /></span>
-                    <h3>In Your Town</h3>
-                    <span className="count">{town.length}</span>
-                </div>
-                {town.length
-                    ? <div className="doc-grid">{town.map((d) => <DoctorCard key={d.id} doc={d} onProfile={onProfile} onVideo={onVideo} />)}</div>
-                    : <p className="empty"><Icons.search size={16} /> No doctors match your search here.</p>}
-            </div>
-
-            <div className="section">
-                <div className="section-head">
-                    <span style={{ color: 'var(--ink-3)', display: 'inline-flex' }}><Icons.globe size={19} /></span>
-                    <h3>Nearby Towns</h3>
-                    <span className="count">{nearby.length}</span>
-                </div>
-                {nearby.length
-                    ? <div className="doc-grid">{nearby.map((d) => <DoctorCard key={d.id} doc={d} onProfile={onProfile} onVideo={onVideo} />)}</div>
-                    : <p className="empty"><Icons.search size={16} /> No doctors match your search nearby.</p>}
-            </div>
+            <DocGroup title="In Your Town" docs={town} onVideo={onVideo} />
+            <DocGroup title="Nearby Towns" docs={nearby} onVideo={onVideo} />
         </div>
     );
 };

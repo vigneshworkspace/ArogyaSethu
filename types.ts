@@ -88,13 +88,39 @@ export enum View {
   Inventory = 'inventory',
   PrescriptionQueue = 'prescription-queue',
 
+  // AI Risk Screener (ML models)
+  RiskScreener = 'risk-screener',
+
   // Video Calling
   VideoCall = 'video-call',
+  VideoCallTest = 'test-video',
 
   // Common
   Profile = 'profile',
   Settings = 'settings',
 }
+
+// Display labels for every View — single source of truth shared by the
+// Sidebar nav tree and the Topbar breadcrumb (no more drifting copies).
+export const VIEW_LABELS: Record<View, string> = {
+  [View.Dashboard]: 'Dashboard',
+  [View.Patients]: 'Patients',
+  [View.Consultations]: 'Consultations',
+  [View.Search]: 'Search',
+  [View.PatientDashboard]: 'Dashboard',
+  [View.MedChat]: 'MedChat AI',
+  [View.SymptomChecker]: 'Symptom Checker',
+  [View.FindDoctor]: 'Find a Doctor',
+  [View.HealthRecords]: 'Health Records',
+  [View.PharmacyDashboard]: 'Dashboard',
+  [View.Inventory]: 'Inventory',
+  [View.PrescriptionQueue]: 'Prescription Queue',
+  [View.RiskScreener]: 'AI Risk Screener',
+  [View.VideoCall]: 'Video Consultation',
+  [View.VideoCallTest]: 'Video Call Test',
+  [View.Profile]: 'Profile',
+  [View.Settings]: 'Settings',
+};
 
 export enum PublicView {
   Home = 'home',

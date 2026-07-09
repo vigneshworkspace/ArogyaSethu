@@ -39,6 +39,8 @@ class CallInviteViewSet(
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return CallInvite.objects.none()  # schema-gen has no real user
         # A user only ever sees invites they are part of.
         user = self.request.user
         return CallInvite.objects.filter(Q(caller=user) | Q(callee=user))

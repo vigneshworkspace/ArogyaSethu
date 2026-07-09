@@ -52,6 +52,15 @@ export const Icons = {
   doc: (p: IconProps) => <Ic {...p}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></Ic>,
   chevron: (p: IconProps) => <Ic {...p}><path d="m6 9 6 6 6-6" /></Ic>,
   activity: (p: IconProps) => <Ic {...p}><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></Ic>,
+  chevronRight: (p: IconProps) => <Ic {...p}><path d="m9 6 6 6-6 6" /></Ic>,
+  plus: (p: IconProps) => <Ic {...p}><path d="M12 5v14M5 12h14" /></Ic>,
+  bell: (p: IconProps) => <Ic {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></Ic>,
+  star: (p: IconProps) => <Ic {...p}><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9z" /></Ic>,
+  phone: (p: IconProps) => <Ic {...p}><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" /></Ic>,
+  drop: (p: IconProps) => <Ic {...p}><path d="M12 2.7s6 6.6 6 10.3a6 6 0 0 1-12 0c0-3.7 6-10.3 6-10.3z" /></Ic>,
+  lungs: (p: IconProps) => <Ic {...p}><path d="M12 4v8" /><path d="M8 9c0-1.5-1-2.5-2.2-2.5C4 6.5 3 8.5 3 11.5c0 4 1.5 6.5 3.5 6.5S9 16.5 9 13" /><path d="M16 9c0-1.5 1-2.5 2.2-2.5C20 6.5 21 8.5 21 11.5c0 4-1.5 6.5-3.5 6.5S15 16.5 15 13" /></Ic>,
+  grid: (p: IconProps) => <Ic {...p}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></Ic>,
+  list: (p: IconProps) => <Ic {...p}><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></Ic>,
 };
 
 export const BrandMark: React.FC = () => (

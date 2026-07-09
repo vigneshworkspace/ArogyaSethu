@@ -1,8 +1,8 @@
 import React from 'react';
 
 /**
- * The two-font "Arogya Sethu" logo treatment for the Command Deck system.
- * "Arogya" in Space Grotesk, "Sethu" in Instrument Serif italic (crimson).
+ * The two-font "Arogya Sethu" wordmark for the premium-light system.
+ * "Arogya" in Hanken Grotesk, "Sethu" in Instrument Serif italic (violet).
  */
 interface BrandProps {
     onClick?: () => void;

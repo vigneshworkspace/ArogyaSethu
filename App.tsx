@@ -5,10 +5,10 @@ import { translations, languages } from './data/translations';
 import { Login } from './components/Login';
 import { PublicWebsite } from './components/public/PublicWebsite';
 
-// Command Deck shell
-import { TopNav } from './components/shell/TopNav';
-import { ToastProvider, useToast } from './components/ui/primitives';
-import { NotificationBell } from './components/NotificationBell';
+// Workspace shell (premium light system)
+import { Sidebar } from './components/shell/Sidebar';
+import { Topbar } from './components/shell/Topbar';
+import { ToastProvider, useToast, initials } from './components/ui/primitives';
 
 // Doctor Views
 import { Dashboard } from './components/Dashboard';
@@ -20,6 +20,7 @@ import { Search } from './components/Search';
 import { PatientDashboard } from './components/PatientDashboard';
 import { MedChat } from './components/patient/MedChat';
 import { SymptomChecker } from './components/patient/SymptomChecker';
+import { RiskScreener } from './components/patient/RiskScreener';
 import { FindDoctor } from './components/patient/FindDoctor';
 import { HealthRecords } from './components/patient/HealthRecords';
 
@@ -152,11 +153,8 @@ const AppContent: React.FC = () => {
     };
 
     const handleUpdateUser = (updatedUser: User) => {
-        const names = updatedUser.name.split(' ');
-        const initials = names.length > 1
-            ? `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase()
-            : updatedUser.name.substring(0, 2).toUpperCase();
-        setUser({ ...updatedUser, initials });
+        // Reuse the one initials() algorithm so avatars never disagree.
+        setUser({ ...updatedUser, initials: initials(updatedUser.name) });
     };
 
     // Patient places a video call to a doctor.
@@ -259,6 +257,8 @@ const AppContent: React.FC = () => {
                 return <MedChat t={t} languageName={languageName} />;
             case View.SymptomChecker:
                 return <SymptomChecker t={t} languageName={languageName} setActiveView={setActiveView} />;
+            case View.RiskScreener:
+                return <RiskScreener t={t} setActiveView={setActiveView} />;
             case View.FindDoctor:
                 return <FindDoctor t={t} setActiveView={setActiveView} user={user} onStartCall={startCall} />;
             case View.HealthRecords:
@@ -286,8 +286,8 @@ const AppContent: React.FC = () => {
                     />
                 ) : null;
 
-            // Test Video Call
-            case 'test-video' as any:
+            // Test Video Call (dev harness — reachable via View.VideoCallTest)
+            case View.VideoCallTest:
                 return <VideoCallTest />;
 
             // Common
@@ -307,21 +307,26 @@ const AppContent: React.FC = () => {
     }
 
     return (
-        <div className="shell">
-            <TopNav user={user} activeView={activeView} go={go} onLogout={handleLogout} />
-            {/* Incoming call alerts for the doctor — driven by RTM invites. */}
-            {user.role === UserRole.Doctor && (
-                <div style={{ position: 'fixed', top: 14, right: 280, zIndex: 70 }}>
-                    <NotificationBell
-                        onAcceptCall={acceptCall}
-                        onDeclineCall={declineCall}
-                    />
-                </div>
-            )}
-            <main className="content">
-                {renderView()}
-            </main>
+        <div className="workspace">
+            <Sidebar user={user} activeView={activeView} go={go} onLogout={handleLogout} />
+            <div className="main-col">
+                {/* Doctor incoming-call alerts live in the topbar bell (Agora RTM invites → VideoCall route). */}
+                <Topbar
+                    user={user}
+                    activeView={activeView}
+                    go={go}
+                    onAcceptCall={acceptCall}
+                    onDeclineCall={declineCall}
+                />
+                <main className="content" key={activeView}>
+                    {renderView()}
+                </main>
+            </div>
         </div>
+
+
+
+
     );
 };
 

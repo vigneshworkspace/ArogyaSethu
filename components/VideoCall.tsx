@@ -38,6 +38,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({ user, onLeaveCall, channel
   const localVideoRef = useRef<HTMLDivElement>(null);
   const remoteVideoRef = useRef<HTMLDivElement>(null);
   const hasJoinedRef = useRef(false);
+  const cancelledRef = useRef(false);
   // Tracks live in a ref too so the cleanup closure can reach the latest values.
   const tracksRef = useRef<{ video: ICameraVideoTrack | null; audio: IMicrophoneAudioTrack | null }>({
     video: null,
@@ -47,6 +48,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({ user, onLeaveCall, channel
   useEffect(() => {
     AgoraRTC.setLogLevel(4); // errors only
     AgoraRTC.disableLogUpload();
+    cancelledRef.current = false;
 
     const client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
     clientRef.current = client;
@@ -87,6 +89,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({ user, onLeaveCall, channel
     void joinCall();
 
     return () => {
+      cancelledRef.current = true;
       void leaveCall();
       client.removeAllListeners();
       clientRef.current = null;
@@ -104,6 +107,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({ user, onLeaveCall, channel
       // RTC web supports string UIDs (<=255 ASCII chars); user.id keeps both
       // participants distinct and stable across the call.
       await client.join(AGORA_APP_ID, channel, AGORA_TOKEN, user.id);
+      if (cancelledRef.current) { await client.leave(); return; }
       hasJoinedRef.current = true;
 
       let localAudioTrack: IMicrophoneAudioTrack | null = null;

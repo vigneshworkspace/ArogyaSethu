@@ -1,7 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { GoogleGenAI } from '@google/genai';
 import { Icons } from '../ui/Icons';
 import { now } from '../ui/primitives';
+
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/v1';
 
 interface MedChatProps {
     t?: any;
@@ -33,17 +35,77 @@ export const MedChat: React.FC<MedChatProps> = ({ languageName = 'English' }) =>
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState('');
     const [typing, setTyping] = useState(false);
+    const [streaming, setStreaming] = useState(false);
     const winRef = useRef<HTMLDivElement>(null);
+    const abortRef = useRef<AbortController | null>(null);
 
     useEffect(() => {
         if (winRef.current) winRef.current.scrollTop = winRef.current.scrollHeight;
     }, [messages, typing]);
 
-    // Answer source: live Google GenAI. Falls back to the canned AI_REPLIES below
-    // if no key is configured or the call fails.
-    // NOTE: a backend AI proxy (POST /api/ai/chat) can replace this direct call later.
-    const fetchAnswer = async (question: string): Promise<string> => {
-        const apiKey = process.env.API_KEY as string | undefined;
+    useEffect(() => () => { abortRef.current?.abort(); }, []);
+
+    // Primary: FastAPI SSE /v1/chat/stream — streams tokens into the last AI message.
+    // Falls back to Gemini direct call, then to canned replies.
+    const streamFromBackend = async (question: string): Promise<boolean> => {
+        const token = localStorage.getItem('access_token');
+        if (!token) return false;
+        try {
+            abortRef.current = new AbortController();
+            const res = await fetch(`${API_BASE}/chat/stream`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ message: question, language: languageName }),
+                signal: abortRef.current.signal,
+            });
+            if (!res.ok || !res.body) return false;
+
+            // Inject empty AI message to stream into
+            const aiTime = now();
+            setMessages(m => [...m, { role: 'ai', text: '', time: aiTime }]);
+            setStreaming(true);
+            setTyping(false);
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() ?? '';
+                for (const line of lines) {
+                    if (!line.startsWith('data:')) continue;
+                    const raw = line.slice(5).trim();
+                    if (raw === '[DONE]' || raw === '[HEARTBEAT]') continue;
+                    try {
+                        const parsed = JSON.parse(raw);
+                        const chunk: string = parsed.reply ?? parsed.content ?? parsed.token ?? parsed.text ?? '';
+                        if (chunk) {
+                            setMessages(m => {
+                                const copy = [...m];
+                                copy[copy.length - 1] = { ...copy[copy.length - 1], text: copy[copy.length - 1].text + chunk };
+                                return copy;
+                            });
+                        }
+                    } catch {
+                        // non-JSON SSE line — skip
+                    }
+                }
+            }
+            setStreaming(false);
+            return true;
+        } catch (e: any) {
+            if (e?.name === 'AbortError') return true; // user cancelled
+            setStreaming(false);
+            return false;
+        }
+    };
+
+    const fetchFromGemini = async (question: string): Promise<string> => {
+        const apiKey = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
         if (!apiKey) return AI_REPLIES[question] || AI_REPLIES._default;
         try {
             const ai = new GoogleGenAI({ apiKey });
@@ -56,34 +118,47 @@ INSTRUCTIONS:
 2. Respond in ${languageName}.
 3. Answer general health questions and explain medical terms, but DO NOT provide diagnoses, prescribe treatments, or interpret lab results. If asked for a diagnosis, gently advise seeing a doctor.
 4. Keep the answer to a concise paragraph or two.`;
-            const response = await ai.models.generateContent({
-                model: 'gemini-2.5-flash',
-                contents: prompt,
-            });
-            const text = (response.text || '').trim();
-            return text || AI_REPLIES[question] || AI_REPLIES._default;
-        } catch (e) {
-            console.error(e);
+            const response = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: prompt });
+            return (response.text || '').trim() || AI_REPLIES[question] || AI_REPLIES._default;
+        } catch {
             return AI_REPLIES[question] || AI_REPLIES._default;
         }
     };
 
     const send = async (text?: string) => {
         const q = (text ?? input).trim();
-        if (!q || typing) return;
-        setMessages((m) => [...m, { role: 'user', text: q, time: now() }]);
+        if (!q || typing || streaming) return;
+        setMessages(m => [...m, { role: 'user', text: q, time: now() }]);
         setInput('');
         setTyping(true);
-        const answer = await fetchAnswer(q);
+
+        // Try FastAPI SSE first
+        const streamed = await streamFromBackend(q);
+        if (streamed) return;
+
+        // Fallback: Gemini or canned
+        const answer = await fetchFromGemini(q);
         setTyping(false);
-        setMessages((m) => [...m, { role: 'ai', text: answer, time: now() }]);
+        setMessages(m => [...m, { role: 'ai', text: answer, time: now() }]);
     };
 
-    const clear = () => { setMessages([]); setInput(''); setTyping(false); };
+    const stopStream = useCallback(() => {
+        abortRef.current?.abort();
+        setStreaming(false);
+    }, []);
+
+    const clear = () => {
+        abortRef.current?.abort();
+        setMessages([]);
+        setInput('');
+        setTyping(false);
+        setStreaming(false);
+    };
 
     const used = messages.filter((m) => m.role === 'user').map((m) => m.text);
     const remaining = SUGGESTIONS.filter((s) => !used.includes(s));
     const started = messages.length > 0;
+    const busy = typing || streaming;
 
     return (
         <div className="content-inner fade-up" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -143,13 +218,17 @@ INSTRUCTIONS:
                                 placeholder="Ask a health question…"
                                 value={input}
                                 onChange={(e) => setInput(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && send()}
+                                onKeyDown={(e) => e.key === 'Enter' && !busy && send()}
+                                disabled={busy}
                             />
-                            <button className="composer-send" disabled={!input.trim() || typing} onClick={() => send()}><Icons.send size={18} /></button>
+                            {streaming
+                                ? <button className="composer-send" onClick={stopStream} title="Stop generation" style={{ background: 'var(--rose)', color: '#fff' }}><Icons.alert size={18} /></button>
+                                : <button className="composer-send" disabled={!input.trim() || busy} onClick={() => send()}><Icons.send size={18} /></button>
+                            }
                         </div>
                         <div className="composer-hint">
                             <button className="hint-clear" onClick={clear} disabled={!started}><Icons.trash size={14} /> Clear conversation</button>
-                            <span className="hint-disc">General information · not a substitute for medical advice</span>
+                            <span className="hint-disc">{streaming ? 'Streaming from FastAPI · click ■ to stop' : 'General information · not a substitute for medical advice'}</span>
                         </div>
                     </div>
                 </div>

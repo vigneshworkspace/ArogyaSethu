@@ -31,17 +31,21 @@ from .serializers import (
 )
 
 
+def _doctor_consultations(user):
+    """Consultations a doctor is attached to — by FK, with a name fallback
+    for seed data that only stores the doctor's display name."""
+    profile = getattr(user, "doctor_profile", None)
+    by_ref = Consultation.objects.filter(doctor_ref=profile) if profile else Consultation.objects.none()
+    return by_ref | Consultation.objects.filter(doctor=user.name)
+
+
 def _patient_ids_for(user):
     """Patient ids this user is allowed to see."""
     if user.role == "patient":
         return Patient.objects.filter(user=user).values_list("id", flat=True)
     if user.role == "doctor":
         # Doctor sees patients they have at least one consultation with.
-        doctor_profile = getattr(user, "doctor_profile", None)
-        qs = Consultation.objects.filter(doctor_ref=doctor_profile) if doctor_profile else Consultation.objects.none()
-        # Also match by display name as a fallback (seed data uses names).
-        qs = qs | Consultation.objects.filter(doctor=user.name)
-        return qs.values_list("patient_id", flat=True)
+        return _doctor_consultations(user).values_list("patient_id", flat=True)
     return Patient.objects.none().values_list("id", flat=True)
 
 
@@ -52,6 +56,8 @@ class PatientViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "mrn", "location"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Patient.objects.none()  # schema-gen has no real user
         user = self.request.user
         if user.role == "patient":
             return Patient.objects.filter(user=user)
@@ -92,13 +98,14 @@ class ConsultationViewSet(viewsets.ModelViewSet):
     search_fields = ["title", "patient_name", "doctor", "complaint"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Consultation.objects.none()  # schema-gen has no real user
         user = self.request.user
         qs = Consultation.objects.all()
         if user.role == "patient":
             return qs.filter(patient__user=user)
         if user.role == "doctor":
-            doctor_profile = getattr(user, "doctor_profile", None)
-            return qs.filter(doctor_ref=doctor_profile) | qs.filter(doctor=user.name)
+            return _doctor_consultations(user)
         # pharmacy: no consultation access
         return Consultation.objects.none()
 
@@ -112,6 +119,8 @@ class _PatientScopedHealthViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return self.queryset.none()  # schema-gen has no real user
         user = self.request.user
         model = self.queryset.model
         if user.role == "patient":

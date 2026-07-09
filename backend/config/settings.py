@@ -239,6 +239,13 @@ AGORA_APP_CERTIFICATE = env("AGORA_APP_CERTIFICATE", default="")
 # Production security hardening (only when DEBUG is off)
 # --------------------------------------------------------------------------
 if not DEBUG:
+    # Refuse to boot a production process on the throwaway dev secret.
+    if SECRET_KEY.startswith("django-insecure-"):
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            "SECRET_KEY must be set to a real value when DEBUG=False."
+        )
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
     SESSION_COOKIE_SECURE = True

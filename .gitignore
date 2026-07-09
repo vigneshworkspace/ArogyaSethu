@@ -12,6 +12,24 @@ dist
 dist-ssr
 *.local
 
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+backend/.env
+
+# Python / Django backend
+backend/.venv/
+backend/staticfiles/
+backend/db.sqlite3
+backend/.coverage
+__pycache__/
+*.py[cod]
+
+# Scratch / archived material (not part of the app)
+temp/
+.playwright-mcp/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
