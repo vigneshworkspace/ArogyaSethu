@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Expo app (app/) — nested project, kept out of the repo-root ignore scope
+# because app/.gitignore alone doesn't cover a bare .env file.
+app/.env
+app/android/
+app/ios/
+app/node_modules/

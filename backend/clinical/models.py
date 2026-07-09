@@ -47,7 +47,7 @@ class Doctor(models.Model):
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
         related_name="doctor_profile",
         null=True,
         blank=True,
@@ -57,6 +57,8 @@ class Doctor(models.Model):
     # camelCases to hospitalName for the frontend Doctor type.
     hospital_name = models.CharField(max_length=200)
     city = models.CharField(max_length=120)
+    pincode = models.CharField(max_length=10, blank=True)
+    rating = models.DecimalField(max_digits=2, decimal_places=1, default=4.0)
     status = models.CharField(
         max_length=20,
         choices=DoctorStatus.choices,
@@ -213,3 +215,23 @@ class LabResult(models.Model):
 
     def __str__(self):
         return f"{self.test_name}: {self.value}{self.unit}"
+
+
+class SlotStatus(models.TextChoices):
+    FREE = "free", "Free"
+    BOOKED = "booked", "Booked"
+
+
+class AvailabilitySlot(models.Model):
+    doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="slots")
+    date = models.DateField()
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    status = models.CharField(max_length=10, choices=SlotStatus.choices, default=SlotStatus.FREE)
+
+    class Meta:
+        unique_together = ("doctor", "date", "start_time")
+        ordering = ["date", "start_time"]
+
+    def __str__(self):
+        return f"{self.doctor.name} {self.date} {self.start_time} ({self.status})"

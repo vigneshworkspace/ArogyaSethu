@@ -22,3 +22,6 @@ media/
 # Editors
 .vscode/
 .idea/
+
+# superpowers scratch (progress ledger, briefs, reports)
+.superpowers/

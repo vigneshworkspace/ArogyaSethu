@@ -60,17 +60,56 @@ python manage.py check --deploy   # security checklist (use DEBUG=False)
 ## Demo credentials
 
 Created by `python manage.py seed_demo` (run automatically by docker compose).
-Password is the same for all three:
+Auth is Clerk-only (PRD D2) — the Django password below **no longer logs
+into the API**; it only unlocks Django admin (`/admin/`) for convenience.
+Sign in to the app itself with the Clerk demo password.
 
-| Role     | Email                  | Password   |
-|----------|------------------------|------------|
-| Doctor   | doctor@arogya.test     | `Demo@1234` |
-| Patient  | patient@arogya.test    | `Demo@1234` |
-| Pharmacy | pharmacy@arogya.test   | `Demo@1234` |
+| Role     | Email                  | Django admin password | Clerk demo password |
+|----------|------------------------|------------------------|----------------------|
+| Doctor   | doctor@arogya.test     | `Demo@1234`             | `Demo@1234!clerk`    |
+| Patient  | patient@arogya.test    | `Demo@1234`             | `Demo@1234!clerk`    |
+| Pharmacy | pharmacy@arogya.test   | `Demo@1234`             | `Demo@1234!clerk`    |
+| Admin    | admin@arogya.test      | `Demo@1234`             | `Demo@1234!clerk`    |
 
-Log in via `POST /api/auth/login/` with `{"email": ..., "password": ...}` to
-get `{access, refresh, user}`. Send `Authorization: Bearer <access>` on
-subsequent requests.
+Sign in through Clerk (app or hosted sign-in) with the email + Clerk demo
+password above, then send the Clerk session JWT as
+`Authorization: Bearer <token>` — see `core/authentication.py::ClerkJWTAuthentication`.
+
+Set `SEED_CLERK_ID_DOCTOR` / `_PATIENT` / `_PHARMACY` / `_ADMIN` in
+`backend/.env` to each demo user's real Clerk id (`user_...`) so `seed_demo`
+links `accounts.User.clerk_id` directly. Leaving them unset is fine — first
+Clerk sign-in still auto-links the account by matching email.
+
+---
+
+## Clerk setup (manual, one-time)
+
+Auth is Clerk-only (PRD D2) — see `core/authentication.py::ClerkJWTAuthentication`.
+To stand up a working instance:
+
+1. Create a Clerk application (free tier). Enable **email + password** and
+   **Google** sign-in.
+2. Create a JWT template named exactly **`backend`**, and add custom claims
+   (Clerk's default template omits `email`/`name`/`metadata`):
+   ```json
+   { "email": "{{user.primary_email_address}}",
+     "name": "{{user.full_name}}",
+     "metadata": "{{user.public_metadata}}" }
+   ```
+3. Create 4 demo users with the **same emails as the seed accounts** below, so
+   first sign-in auto-links by email:
+   - `patient@arogya.test` → `publicMetadata = {"role": "patient"}`
+   - `doctor@arogya.test` → `{"role": "doctor"}`
+   - `pharmacy@arogya.test` → `{"role": "pharmacy"}`
+   - `admin@arogya.test` → `{"role": "admin"}`
+   Demo Clerk password: `Demo@1234!clerk` (record your own here if you change it).
+4. Copy the Publishable key, Secret key, Issuer, and the 4 demo users' Clerk
+   IDs (`user_...`) into `backend/.env` (see `CLERK_*` / `SEED_CLERK_ID_*` in
+   `.env.example`) and into `app/.env` (`EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`).
+   `SEED_CLERK_ID_*` is optional — unset, first sign-in links by email instead.
+
+Without these values, `ClerkJWTAuthentication` fails closed with 401
+`"Clerk not configured."` rather than crashing.
 
 ---
 

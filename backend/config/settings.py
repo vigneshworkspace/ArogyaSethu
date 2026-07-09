@@ -6,7 +6,6 @@ environment (via django-environ / dj-database-url) with sensible local
 defaults so the project runs out-of-the-box under docker compose and in a
 plain virtualenv.
 """
-from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
@@ -63,7 +62,6 @@ DJANGO_APPS = [
 
 THIRD_PARTY_APPS = [
     "rest_framework",
-    "rest_framework_simplejwt",
     "django_filters",
     "drf_spectacular",
     "corsheaders",
@@ -168,8 +166,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # --------------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
-        "rest_framework.authentication.SessionAuthentication",
+        "core.authentication.ClerkJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
@@ -192,12 +189,6 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
-}
-
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=12),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-    "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
 # drf-spectacular: keep camelCase in the generated schema too.
@@ -227,6 +218,13 @@ CORS_ALLOW_CREDENTIALS = True
 # --------------------------------------------------------------------------
 # Third-party integrations (read from env; safe placeholders for demo)
 # --------------------------------------------------------------------------
+# Clerk — the ONLY auth system (PRD D2).
+CLERK_JWKS_URL = env("CLERK_JWKS_URL", default="")
+CLERK_ISSUER = env("CLERK_ISSUER", default="")
+CLERK_SECRET_KEY = env("CLERK_SECRET_KEY", default="")
+# Accepted clock skew (seconds) for exp/nbf/iat validation.
+CLERK_JWT_LEEWAY = env.int("CLERK_JWT_LEEWAY", default=30)
+
 # Google GenAI — AI engine falls back to a canned reply when this is empty.
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 GEMINI_MODEL = env("GEMINI_MODEL", default="gemini-1.5-flash")

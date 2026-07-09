@@ -3,8 +3,8 @@
 Django==5.0.6
 djangorestframework==3.15.2
 
-# Auth (JWT for the Vite SPA + future SMS channel)
-djangorestframework-simplejwt==5.3.1
+# Clerk JWT verification (RS256 via JWKS)
+PyJWT[crypto]==2.10.1
 
 # API contract: camelCase JSON to match frontend types.ts
 djangorestframework-camel-case==1.4.2

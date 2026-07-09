@@ -1,3 +1,8 @@
+"""Pre-existing smoke tests for the health/schema endpoints.
+
+Moved verbatim from the old `core/tests.py` module when it was split into a
+package (see `test_clerk_auth.py` for the Clerk auth suite).
+"""
 from rest_framework import status
 from rest_framework.test import APITestCase
 

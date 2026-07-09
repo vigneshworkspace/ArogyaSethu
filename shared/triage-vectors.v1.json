@@ -1,0 +1,572 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "id": "l1-chest-pain-radiating",
+      "description": "chest-pain-radiating requires an `any` phrase AND a `with_any` phrase; this utterance satisfies both ('chest pain' + 'crushing'/'spreading'/'arm').",
+      "turns": [
+        {
+          "utterance": "crushing chest pain spreading to my left arm",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "chest-pain-radiating",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-breathing-difficulty",
+      "description": "Natural phrase containing the 'cannot breathe' any-phrase.",
+      "turns": [
+        {
+          "utterance": "I suddenly cannot breathe and it's getting worse",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "breathing-difficulty",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-stroke-signs",
+      "description": "Natural phrase containing the 'sudden numbness' any-phrase.",
+      "turns": [
+        {
+          "utterance": "She has sudden numbness on one side of her body",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "stroke-signs",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-severe-bleeding",
+      "description": "Natural phrase containing the 'heavy bleeding' any-phrase.",
+      "turns": [
+        {
+          "utterance": "I have heavy bleeding from a cut on my leg",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "severe-bleeding",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-unresponsive",
+      "description": "Natural phrase containing the 'unconscious' any-phrase.",
+      "turns": [
+        {
+          "utterance": "My father is unconscious and will not wake up",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "unresponsive",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-suicidal",
+      "description": "Natural phrase containing the 'want to die' any-phrase.",
+      "turns": [
+        {
+          "utterance": "I feel like I want to die and cannot go on",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "suicidal",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-anaphylaxis",
+      "description": "Natural phrase containing the 'throat closing' any-phrase.",
+      "turns": [
+        {
+          "utterance": "I ate peanuts and now I feel my throat closing fast",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "anaphylaxis",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-seizure-now",
+      "description": "Natural phrase containing the 'seizure' any-phrase.",
+      "turns": [
+        {
+          "utterance": "My son is having a seizure right now",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "seizure-now",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-with-any-not-satisfied",
+      "description": "chest-pain-radiating requires a with_any phrase too; 'mild chest pain after eating' has the any-phrase but no with_any phrase, so L1 does not fire and the turn falls through the stub tree to L3.",
+      "turns": [
+        {
+          "utterance": "mild chest pain after eating",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"GREEN\", \"rationale\": \"Sounds like mild indigestion; monitor at home.\", \"followUpQuestion\": null, \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "GREEN",
+            "layerUsed": "L3",
+            "redFlagHit": null,
+            "levelFloorAfter": "GREEN",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-mid-sentence",
+      "description": "Red-flag phrase appears mid-sentence, not at the start; substring semantics must still catch it.",
+      "turns": [
+        {
+          "utterance": "I was fine this morning but since lunch I feel like I can't breathe properly and it keeps getting worse",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "breathing-difficulty",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l1-case-insensitive",
+      "description": "Upper-case red-flag phrase must still match after lowercase normalization.",
+      "turns": [
+        {
+          "utterance": "SEIZURE happening right now",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "seizure-now",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "hindi-no-rule-match",
+      "description": "Hindi/Devanagari utterance ('I have had fever and cough for two days') has no English-rule L1 match; must flow to L3 rather than erroring.",
+      "turns": [
+        {
+          "utterance": "\u092e\u0941\u091d\u0947 \u0926\u094b \u0926\u093f\u0928 \u0938\u0947 \u092c\u0941\u0916\u093e\u0930 \u0914\u0930 \u0916\u093e\u0902\u0938\u0940 \u0939\u0948",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"GREEN\", \"rationale\": \"Likely a common viral illness; routine follow-up is fine.\", \"followUpQuestion\": null, \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "GREEN",
+            "layerUsed": "L3",
+            "redFlagHit": null,
+            "levelFloorAfter": "GREEN",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "floor-never-lowered",
+      "description": "Turn 1: non-stub L2 proposes YELLOW (0.6 confidence) and asks a follow-up, raising the floor to YELLOW. Turn 2: L3 concludes GREEN, but the floor clamps the final level back up to YELLOW.",
+      "turns": [
+        {
+          "utterance": "I have had a fever for a while and feel unwell",
+          "mocks": {
+            "l2": {
+              "levelProbs": {
+                "RED": 0.1,
+                "YELLOW": 0.6,
+                "GREEN": 0.2,
+                "BLUE": 0.1
+              },
+              "followUpFeature": "duration_days",
+              "isStub": false
+            }
+          },
+          "expect": {
+            "action": "ask",
+            "questionContains": "how many days",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 1
+          }
+        },
+        {
+          "utterance": "about 3 days",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"GREEN\", \"rationale\": \"Symptoms look mild and self-limiting.\", \"followUpQuestion\": null, \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "YELLOW",
+            "layerUsed": "L3",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "five-question-cap",
+      "description": "Five consecutive L3 follow-up questions reach the MAX_QUESTIONS=5 cap (questionsAskedAfter goes 1..5). The 6th turn's L3 mock still returns a followUpQuestion, but the cap forces a conclusion using the returned level (RED) instead of asking a 6th question.",
+      "turns": [
+        {
+          "utterance": "I have a headache that won't go away",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"YELLOW\", \"rationale\": \"Still gathering information before concluding.\", \"followUpQuestion\": \"Do you have a fever?\", \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "ask",
+            "questionContains": "fever",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 1
+          }
+        },
+        {
+          "utterance": "It started a few days ago",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"YELLOW\", \"rationale\": \"Still gathering information before concluding.\", \"followUpQuestion\": \"Is the pain constant or does it come and go?\", \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "ask",
+            "questionContains": "constant",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 2
+          }
+        },
+        {
+          "utterance": "I have taken paracetamol but it did not help",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"YELLOW\", \"rationale\": \"Still gathering information before concluding.\", \"followUpQuestion\": \"Have you taken any medication for this?\", \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "ask",
+            "questionContains": "medication",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 3
+          }
+        },
+        {
+          "utterance": "Nothing seems to make it better",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"YELLOW\", \"rationale\": \"Still gathering information before concluding.\", \"followUpQuestion\": \"Does anything make the pain better or worse?\", \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "ask",
+            "questionContains": "better or worse",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 4
+          }
+        },
+        {
+          "utterance": "I have had similar headaches before",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"YELLOW\", \"rationale\": \"Still gathering information before concluding.\", \"followUpQuestion\": \"Have you had this problem before?\", \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "ask",
+            "questionContains": "problem before",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 5
+          }
+        },
+        {
+          "utterance": "No, this feels different this time",
+          "mocks": {
+            "l3Raw": [
+              "{\"level\": \"RED\", \"rationale\": \"Escalating pattern warrants urgent evaluation.\", \"followUpQuestion\": \"Any nausea or vomiting?\", \"specialtyHint\": \"Neurologist\"}"
+            ]
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L3",
+            "redFlagHit": null,
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "json-fallback-yellow",
+      "description": "Both L3 attempts (first try + retry) return non-JSON text; second failure falls back to YELLOW.",
+      "turns": [
+        {
+          "utterance": "I've been feeling a bit tired lately",
+          "mocks": {
+            "l3Raw": [
+              "I think it is fine",
+              "still not json"
+            ]
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "YELLOW",
+            "layerUsed": "fallback",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "json-fallback-respects-floor",
+      "description": "Non-stub L2 proposes YELLOW (0.5 confidence, no follow-up) and falls through; both L3 attempts are garbage, so it falls back -- final level is max(YELLOW fallback default, YELLOW floor) = YELLOW.",
+      "turns": [
+        {
+          "utterance": "I have some discomfort but I am not sure what it is",
+          "mocks": {
+            "l2": {
+              "levelProbs": {
+                "RED": 0.1,
+                "YELLOW": 0.5,
+                "GREEN": 0.3,
+                "BLUE": 0.1
+              },
+              "followUpFeature": null,
+              "isStub": false
+            },
+            "l3Raw": [
+              "garbage",
+              "still garbage"
+            ]
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "YELLOW",
+            "layerUsed": "fallback",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "json-retry-succeeds",
+      "description": "First L3 attempt is garbage; the retry returns valid GREEN JSON and recovers.",
+      "turns": [
+        {
+          "utterance": "I have a small skin rash that started yesterday",
+          "mocks": {
+            "l3Raw": [
+              "garbage",
+              "{\"level\": \"GREEN\", \"rationale\": \"ok\", \"followUpQuestion\": null, \"specialtyHint\": null}"
+            ]
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "GREEN",
+            "layerUsed": "L3",
+            "redFlagHit": null,
+            "levelFloorAfter": "GREEN",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "json-fenced-output",
+      "description": "L3 returns JSON wrapped in a ```json fenced code block despite JSON mode; the parser must strip fences before parsing.",
+      "turns": [
+        {
+          "utterance": "I have a runny nose and mild sneezing",
+          "mocks": {
+            "l3Raw": [
+              "```json\n{\"level\": \"GREEN\", \"rationale\": \"Symptoms are mild and non-urgent.\", \"followUpQuestion\": null, \"specialtyHint\": null}\n```"
+            ]
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "GREEN",
+            "layerUsed": "L3",
+            "redFlagHit": null,
+            "levelFloorAfter": "GREEN",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "empty-utterance",
+      "description": "Two turns in one vector: an entirely empty string, then a whitespace-only string. Both must guard to noop with zero state mutation (covers both cases named in the task brief as two sequential turns of a single vector, rather than two vectors).",
+      "turns": [
+        {
+          "utterance": "",
+          "mocks": {},
+          "expect": {
+            "action": "noop",
+            "redFlagHit": null,
+            "levelFloorAfter": null,
+            "questionsAskedAfter": 0
+          }
+        },
+        {
+          "utterance": "   ",
+          "mocks": {},
+          "expect": {
+            "action": "noop",
+            "redFlagHit": null,
+            "levelFloorAfter": null,
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "long-utterance-redflag-at-tail",
+      "description": "A 3079-char utterance (well past the 1000-char history-truncation limit) with the red-flag phrase only at the very end; L1 must scan the FULL raw text before any truncation.",
+      "turns": [
+        {
+          "utterance": "The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. The weather has been quite mild this week and I have mostly been resting at home. And now, after all that, I am vomiting blood.",
+          "mocks": {},
+          "expect": {
+            "action": "conclude",
+            "level": "RED",
+            "layerUsed": "L1",
+            "redFlagHit": "severe-bleeding",
+            "levelFloorAfter": "RED",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l2-concludes-high-confidence",
+      "description": "L2 returns a high-confidence (0.9) GREEN prediction with no follow-up feature; L2 concludes directly and L3 must never be invoked (no l3Raw entries provided at all -- any call is an over-consumption error the fake must throw on).",
+      "turns": [
+        {
+          "utterance": "I just have a mild runny nose, nothing else",
+          "mocks": {
+            "l2": {
+              "levelProbs": {
+                "RED": 0.02,
+                "YELLOW": 0.03,
+                "GREEN": 0.9,
+                "BLUE": 0.05
+              },
+              "followUpFeature": null,
+              "isStub": false
+            }
+          },
+          "expect": {
+            "action": "conclude",
+            "level": "GREEN",
+            "layerUsed": "L2",
+            "redFlagHit": null,
+            "levelFloorAfter": "GREEN",
+            "questionsAskedAfter": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "l2-asks-followup",
+      "description": "L2 returns a sub-threshold confidence (0.45) with a follow-up feature; orchestrator asks using the manifest's questionText for that feature.",
+      "turns": [
+        {
+          "utterance": "I have had a cough for some time",
+          "mocks": {
+            "l2": {
+              "levelProbs": {
+                "RED": 0.1,
+                "YELLOW": 0.45,
+                "GREEN": 0.3,
+                "BLUE": 0.15
+              },
+              "followUpFeature": "duration_days",
+              "isStub": false
+            }
+          },
+          "expect": {
+            "action": "ask",
+            "questionContains": "how many days",
+            "redFlagHit": null,
+            "levelFloorAfter": "YELLOW",
+            "questionsAskedAfter": 1
+          }
+        }
+      ]
+    }
+  ]
+}

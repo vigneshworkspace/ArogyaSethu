@@ -1,26 +1,40 @@
 """Seed demo data mirroring the frontend data/mockData.ts.
 
 Creates:
-  * 3 demo login accounts (doctor / patient / pharmacy) with known passwords.
-  * 6 patients, 8 doctors, 30 inventory items, 4 consultations.
+  * 4 demo accounts (doctor / patient / pharmacy / admin).
+  * 6 patients, 9 doctors (8 directory entries + the demo doctor) with
+    pincode/rating and 2 weeks of 30-minute availability slots.
+  * 3 pharmacies with per-pharmacy inventory (overlapping stock; exactly one
+    pharmacy stocks the demo prescription's medicine).
+  * 4 consultations.
   * Sample health records (visits + medications + allergies + lab results)
-    for the demo patient.
+    for the demo patient, and a sample prescription in the pharmacy queue.
 
-Idempotent: safe to run repeatedly (uses get_or_create / update_or_create).
+Idempotent: safe to run repeatedly (uses get_or_create / update_or_create /
+bulk_create(ignore_conflicts=True)).
 
-Demo credentials (documented in backend/README.md):
+Demo accounts (documented in backend/README.md). Auth is Clerk-only (PRD D2)
+— these Django passwords no longer log into the API, they only unlock
+Django admin for convenience:
   doctor@arogya.test   / Demo@1234   (role=doctor)
   patient@arogya.test  / Demo@1234   (role=patient)
   pharmacy@arogya.test / Demo@1234   (role=pharmacy)
+  admin@arogya.test    / Demo@1234   (role=admin)
+
+Set SEED_CLERK_ID_<ROLE> (e.g. SEED_CLERK_ID_DOCTOR) in the environment to
+attach a real Clerk user id to a demo account on seed. Leaving it unset is
+fine — first Clerk sign-in auto-links the account by matching email.
 """
-from datetime import date
+import os
+from datetime import date, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from clinical.models import (
     Allergy,
+    AvailabilitySlot,
     Consultation,
     Doctor,
     HealthRecord,
@@ -28,7 +42,7 @@ from clinical.models import (
     Medication,
     Patient,
 )
-from pharmacy.models import InventoryItem, Prescription
+from pharmacy.models import InventoryItem, Pharmacy, Prescription
 
 User = get_user_model()
 
@@ -38,10 +52,11 @@ DEMO_ACCOUNTS = [
     {"email": "doctor@arogya.test", "name": "Dr. Emily Carter", "role": "doctor"},
     {"email": "patient@arogya.test", "name": "John Doe", "role": "patient"},
     {"email": "pharmacy@arogya.test", "name": "Central Pharmacy", "role": "pharmacy"},
+    {"email": "admin@arogya.test", "name": "Arogya Admin", "role": "admin"},
 ]
 
 PATIENTS = [
-    {"id": "p1", "name": "John Doe", "mrn": "MRN001", "age": 45, "gender": "Male", "location": "New York, NY", "phone": "555-0101", "email": "john.doe@example.com"},
+    {"id": "p1", "name": "John Doe", "mrn": "MRN001", "age": 45, "gender": "Male", "location": "Metropolis", "phone": "555-0101", "email": "john.doe@example.com"},
     {"id": "p2", "name": "Jane Smith", "mrn": "MRN002", "age": 32, "gender": "Female", "location": "Los Angeles, CA", "phone": "555-0102", "email": "jane.smith@example.com"},
     {"id": "p3", "name": "Robert Johnson", "mrn": "MRN003", "age": 58, "gender": "Male", "location": "Chicago, IL", "phone": "555-0103", "email": "robert.j@example.com"},
     {"id": "p4", "name": "Maria Garcia", "mrn": "MRN004", "age": 29, "gender": "Female", "location": "Houston, TX", "phone": "555-0104", "email": "maria.g@example.com"},
@@ -50,14 +65,14 @@ PATIENTS = [
 ]
 
 DOCTORS = [
-    {"name": "Dr. Sarah Chen", "speciality": "Cardiologist", "hospital_name": "Metropolis General", "city": "Metropolis", "status": "free"},
-    {"name": "Dr. Michael Ramirez", "speciality": "Neurologist", "hospital_name": "Metropolis General", "city": "Metropolis", "status": "busy"},
-    {"name": "Dr. Jessica Patel", "speciality": "Pediatrician", "hospital_name": "City Children's Hospital", "city": "Metropolis", "status": "free"},
-    {"name": "Dr. David Rodriguez", "speciality": "Orthopedic Surgeon", "hospital_name": "Metropolis General", "city": "Metropolis", "status": "unavailable"},
-    {"name": "Dr. Linda Harris", "speciality": "Dermatologist", "hospital_name": "Central City Medical", "city": "Central City", "status": "free"},
-    {"name": "Dr. Kevin Lee", "speciality": "General Practitioner", "hospital_name": "Northtown Clinic", "city": "Northtown", "status": "busy"},
-    {"name": "Dr. Olivia Martinez", "speciality": "Oncologist", "hospital_name": "St. Jude's Medical Center", "city": "Central City", "status": "free"},
-    {"name": "Dr. Ben Carter", "speciality": "Gastroenterologist", "hospital_name": "Bayview Hospital", "city": "Bayview", "status": "unavailable"},
+    {"name": "Dr. Sarah Chen", "speciality": "Cardiologist", "hospital_name": "Metropolis General", "city": "Metropolis", "pincode": "500001", "rating": "4.8", "status": "free"},
+    {"name": "Dr. Michael Ramirez", "speciality": "Neurologist", "hospital_name": "Metropolis General", "city": "Metropolis", "pincode": "500001", "rating": "4.5", "status": "busy"},
+    {"name": "Dr. Jessica Patel", "speciality": "Pediatrician", "hospital_name": "City Children's Hospital", "city": "Metropolis", "pincode": "500001", "rating": "4.9", "status": "free"},
+    {"name": "Dr. David Rodriguez", "speciality": "Orthopedic Surgeon", "hospital_name": "Metropolis General", "city": "Metropolis", "pincode": "500001", "rating": "4.2", "status": "unavailable"},
+    {"name": "Dr. Linda Harris", "speciality": "Dermatologist", "hospital_name": "Central City Medical", "city": "Central City", "pincode": "500201", "rating": "4.4", "status": "free"},
+    {"name": "Dr. Kevin Lee", "speciality": "General Practitioner", "hospital_name": "Northtown Clinic", "city": "Northtown", "pincode": "500301", "rating": "4.1", "status": "busy"},
+    {"name": "Dr. Olivia Martinez", "speciality": "Oncologist", "hospital_name": "St. Jude's Medical Center", "city": "Central City", "pincode": "500201", "rating": "4.7", "status": "free"},
+    {"name": "Dr. Ben Carter", "speciality": "Gastroenterologist", "hospital_name": "Bayview Hospital", "city": "Bayview", "pincode": "500101", "rating": "3.9", "status": "unavailable"},
 ]
 
 CONSULTATIONS = [
@@ -100,6 +115,13 @@ INVENTORY = [
     {"name": "Benadryl Allergy", "brand": "Benadryl", "category": "Antihistamine", "quantity": 95, "price": "9.99", "low_stock_threshold": 40},
 ]
 
+# 3 pharmacies. Only Central is linked to the demo pharmacy login account.
+PHARMACIES = [
+    {"name": "Central Pharmacy", "city": "Metropolis", "pincode": "500001", "user_role": "pharmacy"},
+    {"name": "HealthPlus Pharmacy", "city": "Metropolis", "pincode": "500002", "user_role": None},
+    {"name": "Bayview Chemists", "city": "Bayview", "pincode": "500101", "user_role": None},
+]
+
 
 class Command(BaseCommand):
     help = "Seed demo accounts and mock data (idempotent)."
@@ -113,11 +135,29 @@ class Command(BaseCommand):
                 email=acc["email"],
                 defaults={"name": acc["name"], "role": acc["role"]},
             )
-            # Always (re)set the known demo password so credentials are reliable.
+            # Always (re)set name/role/password. Note: this Django password is
+            # for /admin/ convenience only — Clerk is the only API auth system.
             user.name = acc["name"]
             user.role = acc["role"]
             user.set_password(DEMO_PASSWORD)
             user.save()
+
+            clerk_id = os.environ.get(f"SEED_CLERK_ID_{acc['role'].upper()}", "").strip()
+            if clerk_id and user.clerk_id != clerk_id:
+                try:
+                    with transaction.atomic():
+                        user.clerk_id = clerk_id
+                        user.save(update_fields=["clerk_id"])
+                except IntegrityError:
+                    # clerk_id is unique; another row already claims this id.
+                    # Don't abort the whole seed over a bad env var.
+                    user.refresh_from_db()
+                    self.stdout.write(self.style.WARNING(
+                        f"  WARNING: SEED_CLERK_ID_{acc['role'].upper()} "
+                        f"({clerk_id!r}) is already attached to a different "
+                        f"user; leaving clerk_id unset for {acc['email']}."
+                    ))
+
             accounts[acc["role"]] = user
             self.stdout.write(f"  {'created' if created else 'updated'}: {acc['email']}")
 
@@ -143,27 +183,49 @@ class Command(BaseCommand):
         demo_patient_record.save(update_fields=["user"])
 
         self.stdout.write("Seeding doctors...")
+        doctor_objs = []
         for d in DOCTORS:
-            Doctor.objects.update_or_create(
+            doctor, _ = Doctor.objects.update_or_create(
                 name=d["name"],
                 defaults={
                     "speciality": d["speciality"],
                     "hospital_name": d["hospital_name"],
                     "city": d["city"],
+                    "pincode": d["pincode"],
+                    "rating": d["rating"],
                     "status": d["status"],
                 },
             )
-        # Link the demo doctor account to a directory entry (Dr. Sarah Chen).
+            doctor_objs.append(doctor)
+        # Link the demo doctor account to a directory entry (Dr. Emily Carter).
         demo_doctor_dir, _ = Doctor.objects.update_or_create(
             name="Dr. Emily Carter",
             defaults={
                 "speciality": "General Practitioner",
                 "hospital_name": "Arogya Telehealth",
                 "city": "Metropolis",
+                "pincode": "500001",
+                "rating": "4.6",
                 "status": "free",
                 "user": accounts["doctor"],
             },
         )
+        doctor_objs.append(demo_doctor_dir)
+
+        self.stdout.write("Seeding availability slots (2 weeks, 09:00-17:00, 30-min)...")
+        today = date.today()
+        slots = []
+        for doc in doctor_objs:
+            for day in range(14):
+                d = today + timedelta(days=day)
+                for half_hour in range(16):  # 9:00 .. 16:30 starts
+                    start = time(9 + half_hour // 2, 30 * (half_hour % 2))
+                    end_minutes = (9 * 60) + (half_hour + 1) * 30
+                    end = time(end_minutes // 60, end_minutes % 60)
+                    slots.append(
+                        AvailabilitySlot(doctor=doc, date=d, start_time=start, end_time=end)
+                    )
+        AvailabilitySlot.objects.bulk_create(slots, ignore_conflicts=True)
 
         self.stdout.write("Seeding consultations...")
         for c in CONSULTATIONS:
@@ -184,18 +246,52 @@ class Command(BaseCommand):
                 },
             )
 
+        self.stdout.write("Seeding pharmacies...")
+        pharmacies_by_name = {}
+        for p in PHARMACIES:
+            defaults = {"city": p["city"], "pincode": p["pincode"]}
+            if p["user_role"]:
+                defaults["user"] = accounts[p["user_role"]]
+            pharmacy, _ = Pharmacy.objects.update_or_create(name=p["name"], defaults=defaults)
+            pharmacies_by_name[p["name"]] = pharmacy
+
+        central = pharmacies_by_name["Central Pharmacy"]
+        healthplus = pharmacies_by_name["HealthPlus Pharmacy"]
+        bayview = pharmacies_by_name["Bayview Chemists"]
+
+        # Data repair: adopt any legacy inventory rows seeded before the
+        # `pharmacy` FK existed, so GET pharmacies/stock/ never sees orphans.
+        InventoryItem.objects.filter(pharmacy__isnull=True).update(pharmacy=central)
+
         self.stdout.write("Seeding inventory...")
-        for item in INVENTORY:
-            InventoryItem.objects.update_or_create(
-                name=item["name"],
-                brand=item["brand"],
-                defaults={
-                    "category": item["category"],
-                    "quantity": item["quantity"],
-                    "price": item["price"],
-                    "low_stock_threshold": item["low_stock_threshold"],
-                },
-            )
+
+        def seed_inventory(pharmacy, items):
+            for item in items:
+                InventoryItem.objects.update_or_create(
+                    pharmacy=pharmacy,
+                    name=item["name"],
+                    brand=item["brand"],
+                    defaults={
+                        "category": item["category"],
+                        "quantity": item["quantity"],
+                        "price": item["price"],
+                        "low_stock_threshold": item["low_stock_threshold"],
+                    },
+                )
+
+        # Central stocks everything, including the one Amoxicillin 500mg SKU.
+        seed_inventory(central, INVENTORY)
+        # HealthPlus: even indexes, overlapping Central, minus the demo medicine.
+        seed_inventory(
+            healthplus,
+            [item for item in INVENTORY[::2] if item["name"] != "Amoxicillin 500mg"],
+        )
+        # Bayview: first 10, minus the demo medicine — Central is the only
+        # pharmacy that stocks Amoxicillin 500mg.
+        seed_inventory(
+            bayview,
+            [item for item in INVENTORY[:10] if item["name"] != "Amoxicillin 500mg"],
+        )
 
         self.stdout.write("Seeding sample health records for the demo patient...")
         HealthRecord.objects.update_or_create(
@@ -240,6 +336,9 @@ class Command(BaseCommand):
         )
 
         self.stdout.write(self.style.SUCCESS("Demo seed complete."))
-        self.stdout.write("Demo credentials (password for all: %s):" % DEMO_PASSWORD)
+        self.stdout.write(
+            "Demo accounts (Django password below is for /admin/ only — "
+            "Clerk owns API auth): %s" % DEMO_PASSWORD
+        )
         for acc in DEMO_ACCOUNTS:
             self.stdout.write(f"  {acc['role']:8s} {acc['email']}")

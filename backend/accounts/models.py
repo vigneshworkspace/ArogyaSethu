@@ -8,6 +8,7 @@ class UserRole(models.TextChoices):
     DOCTOR = "doctor", "Doctor"
     PATIENT = "patient", "Patient"
     PHARMACY = "pharmacy", "Pharmacy"
+    ADMIN = "admin", "Admin"
 
 
 class UserManager(BaseUserManager):
@@ -58,6 +59,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         choices=UserRole.choices,
         default=UserRole.PATIENT,
     )
+    clerk_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
     # Cached initials for avatar display (frontend User.initials).
     initials = models.CharField(max_length=4, blank=True)
 

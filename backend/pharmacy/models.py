@@ -7,6 +7,22 @@ from django.conf import settings
 from django.db import models
 
 
+class Pharmacy(models.Model):
+    name = models.CharField(max_length=150)
+    city = models.CharField(max_length=120)
+    pincode = models.CharField(max_length=10, blank=True)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="pharmacy_profile")
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "pharmacies"
+
+    def __str__(self):
+        return f"{self.name} ({self.city})"
+
+
 class InventoryItem(models.Model):
     name = models.CharField(max_length=150)
     brand = models.CharField(max_length=120, blank=True)
@@ -15,6 +31,9 @@ class InventoryItem(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     low_stock_threshold = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+    pharmacy = models.ForeignKey(
+        Pharmacy, on_delete=models.CASCADE, related_name="inventory",
+        null=True, blank=True)
 
     class Meta:
         ordering = ["name"]

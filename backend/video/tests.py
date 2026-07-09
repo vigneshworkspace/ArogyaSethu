@@ -2,11 +2,14 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from core.test_support import ClerkAuthTestMixin
+
 User = get_user_model()
 
 
-class VideoCallFlowTests(APITestCase):
+class VideoCallFlowTests(ClerkAuthTestMixin, APITestCase):
     def setUp(self):
+        super().setUp()
         self.patient = User.objects.create_user(
             email="pt@example.com", password="pw123456", name="Pt", role="patient"
         )
@@ -15,8 +18,8 @@ class VideoCallFlowTests(APITestCase):
         )
 
     def _auth(self, email):
-        resp = self.client.post("/api/auth/login/", {"email": email, "password": "pw123456"}, format="json")
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {resp.json()['access']}")
+        user = User.objects.get(email=email)
+        self.auth_as(user)
 
     def test_create_poll_accept_and_token(self):
         # Patient calls doctor

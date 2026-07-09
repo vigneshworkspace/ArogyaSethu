@@ -1,0 +1,22 @@
+version: 1
+rules:
+  - id: chest-pain-radiating
+    any: ["chest pain", "chest pressure", "chest tightness"]
+    with_any: ["arm", "jaw", "shoulder", "crushing", "spreading"]
+  - id: breathing-difficulty
+    any: ["can't breathe", "cannot breathe", "trouble breathing",
+          "difficulty breathing", "gasping", "shortness of breath at rest"]
+  - id: stroke-signs
+    any: ["face drooping", "slurred speech", "arm weakness",
+          "sudden numbness", "sudden confusion", "worst headache of my life"]
+  - id: severe-bleeding
+    any: ["bleeding won't stop", "heavy bleeding", "coughing blood",
+          "vomiting blood"]
+  - id: unresponsive
+    any: ["unconscious", "unresponsive", "fainted and not waking"]
+  - id: suicidal
+    any: ["want to die", "kill myself", "suicidal", "end my life"]
+  - id: anaphylaxis
+    any: ["throat closing", "tongue swelling", "severe allergic"]
+  - id: seizure-now
+    any: ["seizure", "convulsing", "fitting now"]

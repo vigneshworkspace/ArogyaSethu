@@ -2,13 +2,16 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from core.test_support import ClerkAuthTestMixin
+
 from .models import InventoryItem
 
 User = get_user_model()
 
 
-class InventoryTests(APITestCase):
+class InventoryTests(ClerkAuthTestMixin, APITestCase):
     def setUp(self):
+        super().setUp()
         self.pharma = User.objects.create_user(
             email="ph@example.com", password="pw123456", name="Pharma User", role="pharmacy"
         )
@@ -16,8 +19,8 @@ class InventoryTests(APITestCase):
         InventoryItem.objects.create(name="Azithromycin", quantity=5, price=19.99, low_stock_threshold=10)
 
     def _auth(self, email):
-        resp = self.client.post("/api/auth/login/", {"email": email, "password": "pw123456"}, format="json")
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {resp.json()['access']}")
+        user = User.objects.get(email=email)
+        self.auth_as(user)
 
     def test_low_stock_filter(self):
         self._auth("ph@example.com")

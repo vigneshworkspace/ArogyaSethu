@@ -2,13 +2,16 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from core.test_support import ClerkAuthTestMixin
+
 from .models import Consultation, Patient
 
 User = get_user_model()
 
 
-class RoleIsolationTests(APITestCase):
+class RoleIsolationTests(ClerkAuthTestMixin, APITestCase):
     def setUp(self):
+        super().setUp()
         self.p1 = User.objects.create_user(
             email="p1@example.com", password="pw123456", name="Patient One", role="patient"
         )
@@ -23,9 +26,8 @@ class RoleIsolationTests(APITestCase):
         )
 
     def _auth(self, email):
-        resp = self.client.post("/api/auth/login/", {"email": email, "password": "pw123456"}, format="json")
-        token = resp.json()["access"]
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        user = User.objects.get(email=email)
+        self.auth_as(user)
 
     def test_patient_sees_only_own_record(self):
         self._auth("p1@example.com")

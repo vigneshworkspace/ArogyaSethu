@@ -1,0 +1,7 @@
+# The rules sync script (app/scripts/sync-rules.mjs) copies these files
+# byte-for-byte with fs.copyFileSync. Disabling git's line-ending
+# normalization keeps the two copies identical on Windows checkouts (no
+# CRLF/LF churn showing up as spurious diffs / drift-check failures).
+gateway/rules/* -text
+app/assets/rules/* -text
+app/assets/models/* -text

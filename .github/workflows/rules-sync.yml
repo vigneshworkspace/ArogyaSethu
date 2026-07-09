@@ -1,0 +1,32 @@
+name: rules-sync
+
+# Guards against drift between the red-flag rules / stub manifest committed
+# under app/assets/ and their generated copies (gateway/rules/ and
+# app/src/triage/*.generated.ts). If someone edits the source files without
+# re-running `npm run sync-rules`, this check fails the build.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check-rules-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Regenerate synced rules
+        run: node app/scripts/sync-rules.mjs
+
+      - name: Fail on drift
+        run: |
+          git diff --exit-code -- \
+            gateway/rules/ \
+            app/src/triage/redflags.generated.ts \
+            app/src/triage/manifest.generated.ts

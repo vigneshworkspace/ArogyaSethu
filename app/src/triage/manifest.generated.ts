@@ -1,0 +1,5 @@
+// GENERATED FILE - DO NOT EDIT BY HAND.
+// Source: app/assets/models/triage-tree.stub-manifest.v1.json
+// Regenerate with: npm run sync-rules (from app/)
+
+export const TRIAGE_TREE_STUB_MANIFEST_JSON = "{\n  \"slot\": \"triage-tree\", \"name\": \"triage-tree\", \"version\": \"0.0.0-stub\",\n  \"files\": [], \"minRamMb\": 0,\n  \"input\": {\"featureOrder\": [\"fever\", \"cough\", \"sore_throat\", \"duration_days\", \"pain_severity\"],\n            \"encodings\": {\"fever\": \"bool\", \"cough\": \"bool\", \"sore_throat\": \"bool\",\n                           \"duration_days\": \"number\", \"pain_severity\": \"number\"}},\n  \"labels\": {},\n  \"questionText\": {\"duration_days\": \"For how many days have you had this?\",\n                    \"pain_severity\": \"On a scale of 0 to 10, how bad is the pain?\"},\n  \"synonyms\": {\"fever\": [\"fever\", \"temperature\", \"feverish\", \"bukhar\"],\n                \"cough\": [\"cough\", \"coughing\", \"khansi\"],\n                \"sore_throat\": [\"sore throat\", \"throat pain\", \"throat hurts\"]}\n}\n";

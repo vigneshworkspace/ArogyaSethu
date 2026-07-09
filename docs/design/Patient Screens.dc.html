@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=League+Spartan:wght@500;600;700;800&display=swap" rel="stylesheet">
+<meta name="design_doc_mode" content="canvas">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #EDEFF7; }
+  a { color: #093095; text-decoration: none; }
+  a:hover { color: #051B54; }
+  @keyframes pulseRing { 0% { transform: scale(.85); opacity: .55; } 70% { transform: scale(1.5); opacity: 0; } 100% { opacity: 0; } }
+  @keyframes eq { 0%,100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+  .scr::-webkit-scrollbar { display: none; }
+</style>
+</helmet>
+
+<div style="min-height:100vh;padding:64px 72px 120px;font-family:'Poppins',sans-serif;background:radial-gradient(1200px 700px at 50% -5%,#F4F6FF,#E7EAF5)">
+
+  <div style="max-width:1120px;margin:0 auto 56px">
+    <div style="display:inline-flex;align-items:center;gap:10px;background:#093095;color:#fff;padding:7px 16px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.02em">Arogyasethu · Patient Portal</div>
+    <h1 style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:44px;color:#051B54;margin:18px 0 8px;letter-spacing:-.01em">Patient App Screens</h1>
+    <p style="margin:0;color:#5B6070;font-size:16px;max-width:640px">Thirteen patient-facing screens built on the Royal Blue system. Avatars use styled initials — drop in real photos anytime.</p>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:56px 48px;align-items:flex-start;justify-content:center">
+
+    <!-- ============ 01 ONBOARDING ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">01 · Onboarding</span>
+      <div class="scr" style="width:390px;height:844px;background:#F8F9FF;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column">
+          <x-import component-from-global-scope="image-slot" from="./image-slot.js" id="onboard-doc" shape="rect" fit="cover" placeholder="Drop a doctor photo" hint-size="100%,100%" style="position:absolute;inset:0;z-index:0"></x-import>
+          <div style="position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(9,48,149,.66) 0%,rgba(9,48,149,.06) 30%,rgba(5,27,84,0) 50%,rgba(5,27,84,.8) 100%)"></div>
+          <div style="position:relative;z-index:2;padding:18px 30px 0;pointer-events:none">
+            <button style="width:44px;height:44px;border-radius:14px;border:none;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;pointer-events:auto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+            <span style="display:inline-block;margin-top:22px;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);color:#fff;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em">Arogyasethu Health</span>
+            <h2 style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:40px;line-height:1.05;color:#fff;margin:14px 0 10px;letter-spacing:-.01em;text-shadow:0 2px 22px rgba(5,27,84,.45)">Find The Right<br>Doctor Fast</h2>
+            <p style="margin:0;color:rgba(255,255,255,.92);font-size:15px;font-weight:400;text-shadow:0 1px 14px rgba(5,27,84,.55)">Your Health, Our Priority</p>
+          </div>
+          <div style="position:relative;z-index:2;margin-top:auto;padding:0 28px 30px">
+            <div style="display:flex;gap:7px;justify-content:center;margin-bottom:20px">
+              <span style="width:22px;height:7px;border-radius:4px;background:#fff"></span>
+              <span style="width:7px;height:7px;border-radius:4px;background:rgba(255,255,255,.55)"></span>
+              <span style="width:7px;height:7px;border-radius:4px;background:rgba(255,255,255,.55)"></span>
+            </div>
+            <button style="width:100%;height:58px;border:none;border-radius:18px;background:#093095;color:#fff;font-family:'Poppins';font-size:17px;font-weight:600;cursor:pointer;box-shadow:0 18px 36px -12px rgba(5,27,84,.85)">Get Started</button>
+            <p style="text-align:center;margin:16px 0 0;font-size:13px;color:rgba(255,255,255,.88)">Already have an account? <a href="#" style="color:#fff;font-weight:600;text-decoration:underline">Sign in</a></p>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 02 SIGN UP ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">02 · Sign Up</span>
+      <div class="scr" style="width:390px;height:844px;background:#FFFFFF;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="flex:1;padding:34px;display:flex;flex-direction:column">
+          <div style="display:flex;background:#EEF1FB;border-radius:16px;padding:5px;margin-bottom:30px">
+            <div style="flex:1;text-align:center;padding:12px 0;border-radius:12px;background:#093095;color:#fff;font-weight:600;font-size:15px;box-shadow:0 8px 16px -8px rgba(9,48,149,.6)">Sign up</div>
+            <div style="flex:1;text-align:center;padding:12px 0;color:#8A8FA3;font-weight:500;font-size:15px">Sign in</div>
+          </div>
+          <label style="font-weight:600;font-size:14px;color:#051B54;margin-bottom:9px">Name</label>
+          <div style="height:54px;border:1.5px solid #E1E6F2;border-radius:14px;display:flex;align-items:center;padding:0 18px;color:#A8AEC1;font-size:15px;margin-bottom:20px">Ex. John Doe</div>
+          <label style="font-weight:600;font-size:14px;color:#051B54;margin-bottom:9px">Email</label>
+          <div style="height:54px;border:1.5px solid #E1E6F2;border-radius:14px;display:flex;align-items:center;padding:0 18px;color:#A8AEC1;font-size:15px;margin-bottom:20px">example@gmail.com</div>
+          <label style="font-weight:600;font-size:14px;color:#051B54;margin-bottom:9px">Password</label>
+          <div style="height:54px;border:1.5px solid #E1E6F2;border-radius:14px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:#051B54;font-size:20px;letter-spacing:3px;margin-bottom:18px"><span>••••••••</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A8AEC1" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l20 20M6.7 6.7C4 8.3 2 12 2 12s3.6 7 10 7c2 0 3.7-.6 5.2-1.5M9.9 5.2A9.5 9.5 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.4 3.3M9.5 9.5a3.5 3.5 0 0 0 5 5"/></svg></div>
+          <div style="display:flex;align-items:center;gap:11px;margin-bottom:26px"><div style="width:22px;height:22px;border-radius:7px;background:#093095;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></div><span style="font-size:13.5px;color:#5B6070">Agree with <a href="#" style="font-weight:600;text-decoration:underline">Terms &amp; Condition</a></span></div>
+          <button style="width:100%;height:56px;border:none;border-radius:16px;background:#093095;color:#fff;font-family:'Poppins';font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 16px 30px -12px rgba(9,48,149,.7)">Sign up</button>
+          <div style="display:flex;align-items:center;gap:14px;margin:24px 0"><div style="flex:1;height:1px;background:#E1E6F2"></div><span style="color:#A8AEC1;font-size:13px">Or</span><div style="flex:1;height:1px;background:#E1E6F2"></div></div>
+          <button style="width:100%;height:56px;border:1.5px solid #E1E6F2;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;gap:12px;font-family:'Poppins';font-size:15px;font-weight:500;color:#373739;cursor:pointer"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#4285F4" d="M45 24c0-1.6-.1-2.8-.4-4H24v7.5h12c-.2 2-1.6 5-4.6 7l7 5.4C42.7 42 45 33.8 45 24z"/><path fill="#34A853" d="M24 46c6 0 11-2 14.7-5.4l-7-5.4c-2 1.3-4.5 2.1-7.7 2.1-6 0-11-4-12.8-9.4l-7.2 5.6C7.7 40.9 15.2 46 24 46z"/><path fill="#FBBC05" d="M11.2 27.9c-.5-1.4-.7-2.9-.7-4.4s.3-3 .7-4.4l-7.2-5.6C2.5 16.5 1.5 20.1 1.5 23.5s1 7 2.5 10l7.2-5.6z"/><path fill="#EA4335" d="M24 9.5c3.4 0 6.4 1.2 8.8 3.4l6.5-6.5C35 2.7 30 .5 24 .5 15.2.5 7.7 5.6 4 13.5l7.2 5.6C13 13.5 18 9.5 24 9.5z"/></svg>Continue with Google</button>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 03 SIGN IN ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">03 · Sign In</span>
+      <div class="scr" style="width:390px;height:844px;background:#FFFFFF;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="flex:1;padding:34px;display:flex;flex-direction:column">
+          <div style="display:flex;background:#EEF1FB;border-radius:16px;padding:5px;margin-bottom:34px">
+            <div style="flex:1;text-align:center;padding:12px 0;color:#8A8FA3;font-weight:500;font-size:15px">Sign up</div>
+            <div style="flex:1;text-align:center;padding:12px 0;border-radius:12px;background:#093095;color:#fff;font-weight:600;font-size:15px;box-shadow:0 8px 16px -8px rgba(9,48,149,.6)">Sign in</div>
+          </div>
+          <h2 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:26px;color:#051B54;margin:0 0 6px">Welcome back</h2>
+          <p style="margin:0 0 28px;color:#8A8FA3;font-size:14px">Sign in to continue your care</p>
+          <label style="font-weight:600;font-size:14px;color:#051B54;margin-bottom:9px">Email</label>
+          <div style="height:54px;border:1.5px solid #E1E6F2;border-radius:14px;display:flex;align-items:center;padding:0 18px;color:#A8AEC1;font-size:15px;margin-bottom:20px">example@gmail.com</div>
+          <label style="font-weight:600;font-size:14px;color:#051B54;margin-bottom:9px">Password</label>
+          <div style="height:54px;border:1.5px solid #E1E6F2;border-radius:14px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:#051B54;font-size:20px;letter-spacing:3px;margin-bottom:12px"><span>••••••••</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A8AEC1" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l20 20M6.7 6.7C4 8.3 2 12 2 12s3.6 7 10 7c2 0 3.7-.6 5.2-1.5M9.9 5.2A9.5 9.5 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.4 3.3M9.5 9.5a3.5 3.5 0 0 0 5 5"/></svg></div>
+          <a href="#" style="align-self:flex-end;font-size:13px;font-weight:600;text-decoration:underline;margin-bottom:26px">Forgot Password?</a>
+          <button style="width:100%;height:56px;border:none;border-radius:16px;background:#093095;color:#fff;font-family:'Poppins';font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 16px 30px -12px rgba(9,48,149,.7)">Sign in</button>
+          <div style="display:flex;align-items:center;gap:14px;margin:24px 0"><div style="flex:1;height:1px;background:#E1E6F2"></div><span style="color:#A8AEC1;font-size:13px">Or</span><div style="flex:1;height:1px;background:#E1E6F2"></div></div>
+          <button style="width:100%;height:56px;border:1.5px solid #E1E6F2;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;gap:12px;font-family:'Poppins';font-size:15px;font-weight:500;color:#373739;cursor:pointer"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#4285F4" d="M45 24c0-1.6-.1-2.8-.4-4H24v7.5h12c-.2 2-1.6 5-4.6 7l7 5.4C42.7 42 45 33.8 45 24z"/><path fill="#34A853" d="M24 46c6 0 11-2 14.7-5.4l-7-5.4c-2 1.3-4.5 2.1-7.7 2.1-6 0-11-4-12.8-9.4l-7.2 5.6C7.7 40.9 15.2 46 24 46z"/><path fill="#FBBC05" d="M11.2 27.9c-.5-1.4-.7-2.9-.7-4.4s.3-3 .7-4.4l-7.2-5.6C2.5 16.5 1.5 20.1 1.5 23.5s1 7 2.5 10l7.2-5.6z"/><path fill="#EA4335" d="M24 9.5c3.4 0 6.4 1.2 8.8 3.4l6.5-6.5C35 2.7 30 .5 24 .5 15.2.5 7.7 5.6 4 13.5l7.2 5.6C13 13.5 18 9.5 24 9.5z"/></svg>Continue with Google</button>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 04 HOME ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">04 · Home</span>
+      <div class="scr" style="width:390px;height:844px;background:#F1F3FC;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div class="scr" style="flex:1;overflow-y:auto;padding:8px 24px 110px">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px">
+            <div><p style="margin:0 0 3px;font-size:13px;color:#8A8FA3">Good afternoon</p><h2 style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:26px;color:#051B54;margin:0">Trystan</h2></div>
+            <button style="position:relative;width:46px;height:46px;border-radius:14px;border:none;background:#fff;box-shadow:0 6px 16px -8px rgba(5,27,84,.25);display:flex;align-items:center;justify-content:center;color:#051B54;cursor:pointer"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span style="position:absolute;top:11px;right:12px;width:9px;height:9px;border-radius:50%;background:#E5484D;border:2px solid #fff"></span></button>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:26px">
+            <div style="flex:1;height:56px;background:#fff;border-radius:16px;display:flex;align-items:center;gap:12px;padding:0 18px;box-shadow:0 8px 20px -12px rgba(5,27,84,.2)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><span style="color:#A8AEC1;font-size:15px">Search Doctors</span></div>
+            <button style="width:56px;height:56px;border-radius:16px;border:none;background:#093095;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 22px -10px rgba(9,48,149,.7)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.4" fill="#093095"/><circle cx="15" cy="12" r="2.4" fill="#093095"/><circle cx="8" cy="18" r="2.4" fill="#093095"/></svg></button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:18px;color:#051B54;margin:0">Upcoming Appointment</h3><a href="#" style="font-size:13px;font-weight:500;color:#8A8FA3">See All</a></div>
+          <div style="background:#fff;border-radius:24px;padding:18px;margin-bottom:26px;box-shadow:0 16px 34px -20px rgba(5,27,84,.28)">
+            <div style="display:flex;justify-content:space-between">
+              <div style="padding-top:4px">
+                <span style="display:inline-flex;align-items:center;gap:4px;background:#FFF3E0;color:#C77700;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:600"><svg width="11" height="11" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.5 1.6 6.7L12 17l-6.2 3.6 1.6-6.7L2.2 8.9l6.9-.6z"/></svg>4.3</span>
+                <h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:19px;color:#051B54;margin:8px 0 5px">Dr. Belinda Lehner</h4>
+                <span style="display:inline-flex;align-items:center;gap:6px;color:#5B6070;font-size:13px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.7" stroke-linecap="round"><path d="M4 3v7a4 4 0 0 0 8 0"/><circle cx="18" cy="9" r="2"/><path d="M16 10v2a4 4 0 0 1-8 0"/></svg>Cardiology</span>
+              </div>
+              <div style="width:88px;height:96px;border-radius:18px;background:linear-gradient(160deg,#2C57C4,#093095);display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:34px;color:rgba(255,255,255,.92)">BL</span></div>
+            </div>
+            <div style="background:#EEF1FB;border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:10px;margin:14px 0 14px">
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#051B54"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>12 March</span>
+              <span style="width:1px;height:16px;background:#C7CEDE"></span>
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#051B54"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>7:00 PM</span>
+              <div style="margin-left:auto;width:34px;height:34px;border-radius:11px;background:#093095;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></div>
+            </div>
+            <div style="display:flex;gap:12px">
+              <button style="flex:1;height:46px;border:1.5px solid #F3D4D7;border-radius:13px;background:#fff;color:#E5484D;font-family:'Poppins';font-weight:600;font-size:14px;cursor:pointer">Cancel</button>
+              <button style="flex:1;height:46px;border:none;border-radius:13px;background:#093095;color:#fff;font-family:'Poppins';font-weight:600;font-size:14px;cursor:pointer">Details</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:18px;color:#051B54;margin:0">Doctor Specialty</h3><a href="#" style="font-size:13px;font-weight:500;color:#8A8FA3">See All</a></div>
+          <div style="display:flex;gap:12px;overflow-x:auto;margin:0 -24px 26px;padding:0 24px 4px" class="scr">
+            <sc-for list="{{ specialties }}" as="s" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:9px;padding:11px 18px 11px 11px;border-radius:16px;flex-shrink:0;box-shadow:0 8px 20px -14px rgba(5,27,84,.3);background: {{ s.bg }}">
+                <span style="width:32px;height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;background: {{ s.icbg }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="stroke: {{ s.icfg }}"><path d="M9 2a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 6 0 3 3 0 0 0 3-3 3 3 0 0 0 2-5 3 3 0 0 0-2-5 3 3 0 0 0-3-3 3 3 0 0 0-6 0z"/></svg></span>
+                <span style="font-size:14px;font-weight:600;white-space:nowrap;color: {{ s.fg }}">{{ s.name }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:18px;color:#051B54;margin:0">Popular Doctors</h3><a href="#" style="font-size:13px;font-weight:500;color:#8A8FA3">See All</a></div>
+          <div style="display:flex;gap:14px;overflow-x:auto;margin:0 -24px;padding:0 24px 8px" class="scr">
+            <sc-for list="{{ popular }}" as="d" hint-placeholder-count="3">
+              <div style="width:168px;flex-shrink:0;background:#fff;border-radius:22px;padding:12px;box-shadow:0 16px 34px -22px rgba(5,27,84,.3)">
+                <div style="position:relative;height:110px;border-radius:16px;background:linear-gradient(160deg,#DDE3F7,#C7D2F1);display:flex;align-items:center;justify-content:center;margin-bottom:12px">
+                  <span style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:40px;color:#093095;opacity:.85">{{ d.initials }}</span>
+                  <span style="position:absolute;top:8px;left:8px;display:inline-flex;align-items:center;gap:3px;background:#fff;padding:3px 8px;border-radius:8px;font-size:11.5px;font-weight:700;color:#051B54"><svg width="10" height="10" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.5 1.6 6.7L12 17l-6.2 3.6 1.6-6.7L2.2 8.9l6.9-.6z"/></svg>{{ d.rating }}</span>
+                  <span style="position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:9px;display:flex;align-items:center;justify-content:center;background: {{ d.favbg }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="{{ d.favfg }}" style="color: {{ d.favfg }}"><path d="M12 21s-7-4.5-9.5-9C.8 8.5 2.5 4.5 6.5 4.5c2 0 3.5 1.3 5.5 3.5 2-2.2 3.5-3.5 5.5-3.5 4 0 5.7 4 4 7.5C19 16.5 12 21 12 21z"/></svg></span>
+                </div>
+                <h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:15px;color:#051B54;margin:0 0 6px">{{ d.name }}</h4>
+                <span style="display:flex;align-items:center;gap:5px;color:#5B6070;font-size:12px;margin-bottom:5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.7" stroke-linecap="round"><path d="M4 3v7a4 4 0 0 0 8 0"/><circle cx="18" cy="9" r="2"/></svg>{{ d.spec }}</span>
+                <span style="display:flex;align-items:center;gap:5px;color:#8A8FA3;font-size:12px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9AA0B4" stroke-width="1.7"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>{{ d.city }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#fff;border-radius:24px;padding:9px 12px;box-shadow:0 20px 40px -16px rgba(5,27,84,.4)">
+          <div style="display:flex;align-items:center;gap:8px;background:#093095;color:#fff;padding:11px 20px;border-radius:16px;font-weight:600;font-size:14px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>Home</div>
+          <button style="width:46px;height:46px;border:none;background:#EEF1FB;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#8A8FA3;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></button>
+          <button style="width:46px;height:46px;border:none;background:#EEF1FB;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#8A8FA3;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 21s-7-4.5-9.5-9C.8 8.5 2.5 4.5 6.5 4.5c2 0 3.5 1.3 5.5 3.5 2-2.2 3.5-3.5 5.5-3.5 4 0 5.7 4 4 7.5C19 16.5 12 21 12 21z"/></svg></button>
+          <button style="width:46px;height:46px;border:none;background:#EEF1FB;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#8A8FA3;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 05 DOCTOR LIST ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">05 · Find a Doctor</span>
+      <div class="scr" style="width:390px;height:844px;background:#F1F3FC;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="padding:6px 24px 14px;display:flex;align-items:center;gap:14px">
+          <button style="width:44px;height:44px;border-radius:14px;border:none;background:#fff;box-shadow:0 6px 16px -8px rgba(5,27,84,.25);display:flex;align-items:center;justify-content:center;color:#051B54;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:20px;color:#051B54;margin:0">Find a Doctor</h3>
+        </div>
+        <div style="padding:0 24px 14px">
+          <div style="height:52px;background:#fff;border-radius:15px;display:flex;align-items:center;gap:12px;padding:0 16px;box-shadow:0 8px 20px -14px rgba(5,27,84,.25)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><span style="color:#A8AEC1;font-size:14px">Toronto, ON · M5V</span></div>
+        </div>
+        <div style="display:flex;gap:10px;overflow-x:auto;padding:0 24px 14px" class="scr">
+          <sc-for list="{{ filterChips }}" as="c" hint-placeholder-count="4">
+            <div style="padding:9px 18px;border-radius:13px;font-size:13.5px;font-weight:600;white-space:nowrap;flex-shrink:0;border:1.5px solid {{ c.bd }};background: {{ c.bg }};color: {{ c.fg }}">{{ c.name }}</div>
+          </sc-for>
+        </div>
+        <div class="scr" style="flex:1;overflow-y:auto;padding:2px 24px 30px;display:flex;flex-direction:column;gap:14px">
+          <sc-for list="{{ matchDoctors }}" as="d" hint-placeholder-count="4">
+            <div style="background:#fff;border-radius:20px;padding:16px;box-shadow:0 14px 30px -22px rgba(5,27,84,.3);display:flex;gap:14px">
+              <div style="width:64px;height:64px;border-radius:16px;background:linear-gradient(160deg,#DDE3F7,#C7D2F1);display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:24px;color:#093095">{{ d.initials }}</span></div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;justify-content:space-between"><h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:16px;color:#051B54;margin:0">{{ d.name }}</h4><span style="display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:700;color:#051B54"><svg width="12" height="12" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.5 1.6 6.7L12 17l-6.2 3.6 1.6-6.7L2.2 8.9l6.9-.6z"/></svg>{{ d.rating }}</span></div>
+                <p style="margin:4px 0 3px;font-size:12.5px;color:#5B6070">{{ d.spec }}</p>
+                <p style="margin:0 0 10px;font-size:12px;color:#9AA0B4">{{ d.hospital }}</p>
+                <div style="display:flex;align-items:center;justify-content:space-between">
+                  <span style="font-size:12px;font-weight:600;color: {{ d.nextfg }}">{{ d.next }}</span>
+                  <button style="padding:8px 18px;border:none;border-radius:11px;font-family:'Poppins';font-weight:600;font-size:13px;cursor:pointer;background: {{ d.btnbg }};color: {{ d.btnfg }}">Book</button>
+                </div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 06 DOCTOR PROFILE ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">06 · Doctor Profile</span>
+      <div class="scr" style="width:390px;height:844px;background:#F1F3FC;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="position:absolute;top:0;left:0;right:0;height:300px;background:linear-gradient(160deg,#DDE3F7,#C7D2F1);z-index:0"></div>
+        <div style="position:absolute;top:210px;right:26px;font-family:'League Spartan',sans-serif;font-weight:800;font-size:150px;color:#093095;opacity:.16;z-index:0;line-height:1">AB</div>
+        <div style="position:relative;z-index:1;height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="position:relative;z-index:1;display:flex;justify-content:space-between;padding:10px 24px 0">
+          <button style="width:44px;height:44px;border-radius:14px;border:none;background:#fff;box-shadow:0 6px 16px -8px rgba(5,27,84,.25);display:flex;align-items:center;justify-content:center;color:#051B54;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <button style="width:44px;height:44px;border-radius:14px;border:none;background:#fff;box-shadow:0 6px 16px -8px rgba(5,27,84,.25);display:flex;align-items:center;justify-content:center;color:#093095;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 21s-7-4.5-9.5-9C.8 8.5 2.5 4.5 6.5 4.5c2 0 3.5 1.3 5.5 3.5 2-2.2 3.5-3.5 5.5-3.5 4 0 5.7 4 4 7.5C19 16.5 12 21 12 21z"/></svg></button>
+        </div>
+        <div style="position:relative;z-index:1;padding:18px 24px 0">
+          <span style="display:inline-flex;align-items:center;gap:4px;background:#fff;padding:4px 11px;border-radius:9px;font-size:12.5px;font-weight:700;color:#051B54"><svg width="12" height="12" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.5 1.6 6.7L12 17l-6.2 3.6 1.6-6.7L2.2 8.9l6.9-.6z"/></svg>4.7</span>
+          <h2 style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:30px;color:#051B54;margin:12px 0 8px;line-height:1.1">Dr. Alexander<br>Bennett</h2>
+          <span style="display:inline-flex;align-items:center;gap:7px;color:#5B6070;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.7" stroke-linecap="round"><path d="M4 3v7a4 4 0 0 0 8 0"/><circle cx="18" cy="9" r="2"/></svg>Internal Medicine</span><br>
+          <span style="display:inline-flex;align-items:center;gap:7px;color:#8A8FA3;font-size:14px;margin-top:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA0B4" stroke-width="1.7"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Toronto</span>
+        </div>
+        <div style="position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:20px 24px 16px">
+          <div style="flex:1;height:52px;background:#093095;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;font-weight:600;font-size:15px;box-shadow:0 14px 28px -12px rgba(9,48,149,.7)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5a2.5 2 0 0 1 5 0c0 1.5-2.5 1.5-2.5 3M14.5 14.5a2.5 2 0 0 1-5 0" stroke-linecap="round"/></svg>Consultation Fee: $50</div>
+          <button style="width:52px;height:52px;border-radius:16px;border:none;background:#fff;box-shadow:0 8px 18px -10px rgba(5,27,84,.3);display:flex;align-items:center;justify-content:center;color:#093095;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></button>
+          <button style="width:52px;height:52px;border-radius:16px;border:none;background:#fff;box-shadow:0 8px 18px -10px rgba(5,27,84,.3);display:flex;align-items:center;justify-content:center;color:#093095;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
+        </div>
+        <div style="position:relative;z-index:1;margin:0 24px 16px;background:#fff;border-radius:20px;padding:16px;display:flex;box-shadow:0 14px 30px -22px rgba(5,27,84,.3)">
+          <div style="flex:1;text-align:center"><div style="width:34px;height:34px;border-radius:11px;background:#E6F4EA;display:flex;align-items:center;justify-content:center;margin:0 auto 8px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1E7B3C" stroke-width="1.9"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6" stroke-linecap="round"/></svg></div><div style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:16px;color:#051B54">7 Years</div><div style="font-size:11.5px;color:#8A8FA3">Experience</div></div>
+          <div style="width:1px;background:#EEF1FB"></div>
+          <div style="flex:1;text-align:center"><div style="width:34px;height:34px;border-radius:11px;background:#E7F0FF;display:flex;align-items:center;justify-content:center;margin:0 auto 8px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.9" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M17 4.5a3.5 3.5 0 0 1 0 7M22 20c0-2.5-1.5-4.3-4-5"/></svg></div><div style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:16px;color:#051B54">4.5k+</div><div style="font-size:11.5px;color:#8A8FA3">Patients</div></div>
+          <div style="width:1px;background:#EEF1FB"></div>
+          <div style="flex:1;text-align:center"><div style="width:34px;height:34px;border-radius:11px;background:#FFF3E0;display:flex;align-items:center;justify-content:center;margin:0 auto 8px"><svg width="17" height="17" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.5 1.6 6.7L12 17l-6.2 3.6 1.6-6.7L2.2 8.9l6.9-.6z"/></svg></div><div style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:16px;color:#051B54">3.5k+</div><div style="font-size:11.5px;color:#8A8FA3">Reviews</div></div>
+        </div>
+        <div class="scr" style="position:relative;z-index:1;flex:1;overflow-y:auto;background:#fff;border-radius:26px 26px 0 0;padding:22px 24px 100px;box-shadow:0 -12px 30px -20px rgba(5,27,84,.25)">
+          <h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:18px;color:#051B54;margin:0 0 14px">Select Date</h3>
+          <div style="display:flex;gap:6px;align-items:flex-end;margin-bottom:22px">
+            <sc-for list="{{ dates }}" as="dt" hint-placeholder-count="5">
+              <div style="flex:1;text-align:center;padding:10px 0;border-radius:14px;background: {{ dt.dbg }}"><div style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:18px;color: {{ dt.dfg }}">{{ dt.d }}</div><div style="font-size:11px;margin-top:2px;color: {{ dt.wfg }}">{{ dt.w }}</div></div>
+            </sc-for>
+            <div style="width:1px;height:44px;background:#EEF1FB;margin:0 4px"></div>
+            <div style="text-align:center;padding:10px 6px"><div style="font-weight:600;font-size:13px;color:#093095;white-space:nowrap">April ▾</div><div style="font-size:11px;color:#9AA0B4;margin-top:2px">2026</div></div>
+          </div>
+          <h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:18px;color:#051B54;margin:0 0 14px">Select Time</h3>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+            <sc-for list="{{ timeSlots }}" as="ts" hint-placeholder-count="8">
+              <div style="padding:11px 0;text-align:center;border-radius:12px;font-size:12.5px;font-weight:600;border:1.5px solid {{ ts.bd }};background: {{ ts.bg }};color: {{ ts.fg }}">{{ ts.t }}</div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="position:absolute;bottom:0;left:0;right:0;z-index:2;padding:16px 24px 26px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 30%)">
+          <button style="width:100%;height:56px;border:none;border-radius:16px;background:#093095;color:#fff;font-family:'Poppins';font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 16px 30px -12px rgba(9,48,149,.7)">Book Appointment</button>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 07 PAYMENT ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">07 · Payment</span>
+      <div class="scr" style="width:390px;height:844px;background:#FFFFFF;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="display:flex;align-items:center;justify-content:center;position:relative;padding:6px 24px 8px">
+          <button style="position:absolute;left:24px;width:44px;height:44px;border-radius:14px;border:none;background:#F1F3FC;display:flex;align-items:center;justify-content:center;color:#051B54;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:19px;color:#051B54;margin:0">Payment</h3>
+        </div>
+        <div class="scr" style="flex:1;overflow-y:auto;padding:20px 24px 30px">
+          <h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:20px;color:#051B54;margin:0 0 16px">Confirm Payment</h3>
+          <div style="background:#EEF1FB;border-radius:20px;padding:16px;margin-bottom:30px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(160deg,#2C57C4,#093095);display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:18px;color:#fff">BL</span></div>
+              <div style="flex:1"><h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:15px;color:#051B54;margin:0 0 3px">Dr. Belinda Lehner</h4><span style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#5B6070">Cardiology <span style="display:inline-flex;align-items:center;gap:3px;background:#fff;padding:2px 7px;border-radius:7px;font-weight:700;color:#051B54"><svg width="10" height="10" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.5 1.6 6.7L12 17l-6.2 3.6 1.6-6.7L2.2 8.9l6.9-.6z"/></svg>4.3</span></span></div>
+              <div style="text-align:right"><div style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:24px;color:#093095">$50</div><div style="font-size:11px;color:#8A8FA3">/fee</div></div>
+            </div>
+            <div style="display:flex;gap:16px;margin-top:14px;padding-top:14px;border-top:1px solid #DDE3F3">
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#051B54"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>12 March, Tue</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#051B54"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>7:00 – 7:30 PM</span>
+            </div>
+          </div>
+          <h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:20px;color:#051B54;margin:0 0 16px">Payment Method</h3>
+          <div style="display:flex;gap:12px;margin-bottom:24px">
+            <div style="flex:1;height:64px;border-radius:16px;border:2px solid #093095;background:#fff;display:flex;align-items:center;justify-content:center;gap:3px"><span style="width:20px;height:20px;border-radius:50%;background:#EB001B"></span><span style="width:20px;height:20px;border-radius:50%;background:#F79E1B;margin-left:-8px;mix-blend-mode:multiply"></span></div>
+            <div style="flex:1;height:64px;border-radius:16px;border:1.5px solid #E1E6F2;background:#fff;display:flex;align-items:center;justify-content:center"><svg width="30" height="30" viewBox="0 0 24 24"><path fill="#003087" d="M7 3h6c3 0 5 2 4.5 5-.5 2.5-2.5 4-5.5 4H9l-1 5H5z"/><path fill="#0070E0" d="M9.5 6h5c2.5 0 4 1.5 3.5 4-.5 2-2.5 3.5-5 3.5h-3l-1 5.5H6.5z" opacity=".85"/></svg></div>
+            <div style="flex:1;height:64px;border-radius:16px;border:1.5px solid #E1E6F2;background:#fff;display:flex;align-items:center;justify-content:center"><svg width="24" height="28" viewBox="0 0 24 28" fill="#000"><path d="M17 14.8c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.9-1.5-.1-2.8.9-3.6.9-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.6.8 1.1 1.7 2.4 3 2.4 1.2 0 1.6-.8 3.1-.8 1.4 0 1.8.8 3.1.7 1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.6-3.8zM14.6 7.7c.7-.8 1.1-2 1-3.2-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.3z"/></svg></div>
+          </div>
+          <div style="position:relative;height:186px;border-radius:22px;background:linear-gradient(120deg,#5B8DEF,#093095 90%);padding:22px;color:#fff;overflow:hidden;margin-bottom:18px">
+            <div style="position:absolute;top:-40px;right:-30px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.12)"></div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start"><span style="font-size:14px;opacity:.85">Credit</span><span style="display:flex"><span style="width:26px;height:26px;border-radius:50%;background:#EB001B"></span><span style="width:26px;height:26px;border-radius:50%;background:#F79E1B;margin-left:-10px"></span></span></div>
+            <div style="position:absolute;bottom:22px;left:22px;right:22px"><div style="letter-spacing:2px;font-size:15px;font-family:monospace;margin-bottom:6px">5212 9887 9505 8814</div><div style="display:flex;justify-content:space-between;font-size:13px"><span>Teresa Bruen</span><span>14/04</span></div></div>
+          </div>
+          <div style="height:52px;border:1.6px dashed #093095;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:8px;color:#093095;font-weight:600;font-size:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add Credit Card</div>
+        </div>
+        <div style="padding:14px 24px 26px;border-top:1px solid #F1F3FC"><button style="width:100%;height:56px;border:none;border-radius:16px;background:#093095;color:#fff;font-family:'Poppins';font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 16px 30px -12px rgba(9,48,149,.7)">Pay Now</button></div>
+      </div>
+    </figure>
+
+    <!-- ============ 08 APPOINTMENTS ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">08 · Appointments</span>
+      <div class="scr" style="width:390px;height:844px;background:#F1F3FC;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="padding:6px 24px 4px"><h2 style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:24px;color:#051B54;margin:0">My Appointments</h2></div>
+        <div style="display:flex;gap:10px;padding:16px 24px 8px">
+          <div style="flex:1;text-align:center;padding:11px 0;border-radius:13px;background:#093095;color:#fff;font-weight:600;font-size:14px">Upcoming</div>
+          <div style="flex:1;text-align:center;padding:11px 0;border-radius:13px;background:#fff;color:#8A8FA3;font-weight:500;font-size:14px">Past</div>
+        </div>
+        <div class="scr" style="flex:1;overflow-y:auto;padding:10px 24px 30px">
+          <p style="font-size:13px;font-weight:600;color:#8A8FA3;margin:0 0 12px">UPCOMING</p>
+          <sc-for list="{{ upcoming }}" as="a" hint-placeholder-count="2">
+            <div style="background:#fff;border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 14px 30px -22px rgba(5,27,84,.3)">
+              <div style="display:flex;gap:13px;align-items:center">
+                <div style="width:52px;height:52px;border-radius:15px;background:linear-gradient(160deg,#DDE3F7,#C7D2F1);display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:19px;color:#093095">{{ a.initials }}</span></div>
+                <div style="flex:1"><h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:15.5px;color:#051B54;margin:0 0 3px">{{ a.name }}</h4><span style="font-size:12.5px;color:#5B6070">{{ a.spec }}</span></div>
+                <span style="padding:5px 11px;border-radius:9px;font-size:11.5px;font-weight:600;background: {{ a.chipbg }};color: {{ a.chipfg }}">{{ a.status }}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;margin:13px 0;padding:10px 12px;background:#F1F3FC;border-radius:12px;font-size:12.5px;font-weight:600;color:#051B54"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ a.time }}</div>
+              <div style="display:flex;gap:10px">
+                <button style="flex:1;height:42px;border:1.5px solid #E1E6F2;border-radius:12px;background:#fff;color:#5B6070;font-family:'Poppins';font-weight:600;font-size:13px;cursor:pointer">Cancel</button>
+                <sc-if value="{{ a.join }}" hint-placeholder-val="{{ true }}"><button style="flex:1;height:42px;border:none;border-radius:12px;background:#093095;color:#fff;font-family:'Poppins';font-weight:600;font-size:13px;cursor:pointer">Join Call</button></sc-if>
+              </div>
+            </div>
+          </sc-for>
+          <p style="font-size:13px;font-weight:600;color:#8A8FA3;margin:22px 0 12px">PAST</p>
+          <sc-for list="{{ past }}" as="a" hint-placeholder-count="2">
+            <div style="background:#fff;border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 14px 30px -22px rgba(5,27,84,.3);display:flex;gap:13px;align-items:center">
+              <div style="width:52px;height:52px;border-radius:15px;background:#EEF1FB;display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:19px;color:#9AA0B4">{{ a.initials }}</span></div>
+              <div style="flex:1"><h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:15.5px;margin:0 0 3px;color: {{ a.namefg }};text-decoration: {{ a.deco }}">{{ a.name }}</h4><span style="font-size:12px;color:#9AA0B4">{{ a.spec }} · {{ a.time }}</span></div>
+              <span style="padding:5px 11px;border-radius:9px;font-size:11.5px;font-weight:600;background: {{ a.chipbg }};color: {{ a.chipfg }}">{{ a.status }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 09 CHAT TRIAGE ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">09 · Symptom Chat</span>
+      <div class="scr" style="width:390px;height:844px;background:#F1F3FC;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="display:flex;align-items:center;gap:12px;padding:6px 24px 14px;border-bottom:1px solid #E7EAF5">
+          <button style="width:44px;height:44px;border-radius:14px;border:none;background:#fff;box-shadow:0 6px 16px -8px rgba(5,27,84,.25);display:flex;align-items:center;justify-content:center;color:#051B54;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <div style="width:42px;height:42px;border-radius:13px;background:#093095;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 6 0 3 3 0 0 0 3-3 3 3 0 0 0 2-5 3 3 0 0 0-2-5 3 3 0 0 0-3-3 3 3 0 0 0-6 0z"/></svg></div>
+          <div style="flex:1"><h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:16px;color:#051B54;margin:0">Symptom Assistant</h4><span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#1E7B3C"><span style="width:7px;height:7px;border-radius:50%;background:#1E7B3C"></span>Online</span></div>
+          <span style="background:#FFF3E0;color:#C77700;padding:4px 9px;border-radius:8px;font-size:10.5px;font-weight:700;letter-spacing:.04em">DEMO</span>
+        </div>
+        <div class="scr" style="flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+          <sc-for list="{{ chat }}" as="m" hint-placeholder-count="4">
+            <div style="max-width:78%;padding:12px 15px;font-size:13.5px;line-height:1.45;box-shadow:0 8px 20px -16px rgba(5,27,84,.4);align-self: {{ m.align }};background: {{ m.bg }};color: {{ m.fg }};border-radius: {{ m.radius }}">{{ m.text }}</div>
+          </sc-for>
+          <div style="align-self:flex-start;background:#fff;border-radius:18px 18px 18px 4px;padding:14px 16px;display:flex;gap:5px"><span style="width:7px;height:7px;border-radius:50%;background:#C7CEDE"></span><span style="width:7px;height:7px;border-radius:50%;background:#C7CEDE"></span><span style="width:7px;height:7px;border-radius:50%;background:#C7CEDE"></span></div>
+          <div style="background:#fff;border-radius:20px;padding:16px;box-shadow:0 14px 34px -20px rgba(5,27,84,.3);border-left:5px solid #E8A81E;margin-top:4px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><span style="display:inline-flex;align-items:center;gap:7px;font-family:'League Spartan',sans-serif;font-weight:700;font-size:15px;color:#B8860B"><span style="width:11px;height:11px;border-radius:50%;background:#E8A81E"></span>See a doctor within 24h</span><span style="background:#FFF3E0;color:#C77700;padding:3px 8px;border-radius:7px;font-size:10px;font-weight:700">YELLOW</span></div>
+            <p style="margin:0 0 12px;font-size:12.5px;line-height:1.5;color:#5B6070">Your symptoms suggest a non-urgent condition, but persistent fever with light sensitivity should be reviewed by a physician soon.</p>
+            <button style="width:100%;height:44px;border:none;border-radius:12px;background:#093095;color:#fff;font-family:'Poppins';font-weight:600;font-size:13.5px;cursor:pointer">Find a Doctor</button>
+            <p style="margin:10px 0 0;font-size:10.5px;color:#9AA0B4;line-height:1.4">This is not a medical diagnosis. In an emergency, call your local emergency number.</p>
+          </div>
+        </div>
+        <div style="padding:12px 20px 26px;background:#F1F3FC;border-top:1px solid #E7EAF5;display:flex;align-items:center;gap:10px">
+          <div style="flex:1;height:50px;background:#fff;border-radius:16px;display:flex;align-items:center;padding:0 16px;color:#A8AEC1;font-size:14px;box-shadow:0 8px 20px -16px rgba(5,27,84,.3)">Describe your symptoms…</div>
+          <button style="width:50px;height:50px;border-radius:16px;border:none;background:#093095;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 22px -10px rgba(9,48,149,.7)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 10 VOICE TRIAGE ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">10 · Voice Triage</span>
+      <div class="scr" style="width:390px;height:844px;background:linear-gradient(180deg,#0B3AAE,#093095 55%,#051B54);border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#fff">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#fff">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#fff"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".4"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".6"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 24px 0">
+          <button style="width:44px;height:44px;border-radius:14px;border:none;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <span style="font-family:'League Spartan',sans-serif;font-weight:600;font-size:16px">Voice Triage</span>
+          <span style="width:44px"></span>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 34px">
+          <span style="background:rgba(255,255,255,.16);padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600;margin-bottom:34px">● Listening…</span>
+          <div style="position:relative;width:190px;height:190px;display:flex;align-items:center;justify-content:center;margin-bottom:38px">
+            <span style="position:absolute;inset:0;border-radius:50%;background:rgba(255,255,255,.25);animation:pulseRing 2.4s ease-out infinite"></span>
+            <span style="position:absolute;inset:0;border-radius:50%;background:rgba(255,255,255,.25);animation:pulseRing 2.4s ease-out infinite 1.2s"></span>
+            <div style="width:130px;height:130px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 20px 50px -12px rgba(0,0,0,.4)"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:5px;height:40px;margin-bottom:26px">
+            <span style="width:5px;height:40px;background:rgba(255,255,255,.85);border-radius:3px;animation:eq 1s ease-in-out infinite;transform-origin:bottom"></span>
+            <span style="width:5px;height:40px;background:rgba(255,255,255,.85);border-radius:3px;animation:eq 1s ease-in-out infinite .15s;transform-origin:bottom"></span>
+            <span style="width:5px;height:40px;background:rgba(255,255,255,.85);border-radius:3px;animation:eq 1s ease-in-out infinite .3s;transform-origin:bottom"></span>
+            <span style="width:5px;height:40px;background:rgba(255,255,255,.85);border-radius:3px;animation:eq 1s ease-in-out infinite .45s;transform-origin:bottom"></span>
+            <span style="width:5px;height:40px;background:rgba(255,255,255,.85);border-radius:3px;animation:eq 1s ease-in-out infinite .6s;transform-origin:bottom"></span>
+            <span style="width:5px;height:40px;background:rgba(255,255,255,.85);border-radius:3px;animation:eq 1s ease-in-out infinite .3s;transform-origin:bottom"></span>
+            <span style="width:5px;height:40px;background:rgba(255,255,255,.85);border-radius:3px;animation:eq 1s ease-in-out infinite .15s;transform-origin:bottom"></span>
+          </div>
+          <p style="text-align:center;font-size:20px;font-weight:500;line-height:1.4;margin:0;max-width:280px">“I've had a sharp headache and mild fever since this morning…”</p>
+          <p style="text-align:center;font-size:12.5px;color:rgba(255,255,255,.6);margin:14px 0 0">Talk to interrupt · tap end when done</p>
+        </div>
+        <div style="padding:0 34px 40px;display:flex;justify-content:center">
+          <button style="width:70px;height:70px;border-radius:50%;border:none;background:#E5484D;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 16px 34px -10px rgba(229,72,77,.7)"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 11 COUGH CHECK ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">11 · Cough Check</span>
+      <div class="scr" style="width:390px;height:844px;background:#FFFFFF;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="display:flex;align-items:center;justify-content:center;position:relative;padding:6px 24px 8px">
+          <button style="position:absolute;left:24px;width:44px;height:44px;border-radius:14px;border:none;background:#F1F3FC;display:flex;align-items:center;justify-content:center;color:#051B54;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <h3 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:19px;color:#051B54;margin:0">Cough Check</h3>
+        </div>
+        <div class="scr" style="flex:1;overflow-y:auto;padding:16px 24px 30px">
+          <p style="font-size:13.5px;line-height:1.55;color:#5B6070;margin:0 0 22px">Record 5–10 seconds of your cough in a quiet room. Audio is analysed on-device and deleted right after.</p>
+          <div style="background:#F1F3FC;border-radius:24px;padding:28px 20px;text-align:center;margin-bottom:20px">
+            <div style="display:flex;align-items:flex-end;justify-content:center;gap:4px;height:56px;margin-bottom:22px">
+              <span style="width:5px;height:20px;background:#093095;border-radius:3px;animation:eq 1s ease-in-out infinite;transform-origin:bottom"></span>
+              <span style="width:5px;height:40px;background:#093095;border-radius:3px;animation:eq 1s ease-in-out infinite .1s;transform-origin:bottom"></span>
+              <span style="width:5px;height:56px;background:#093095;border-radius:3px;animation:eq 1s ease-in-out infinite .2s;transform-origin:bottom"></span>
+              <span style="width:5px;height:34px;background:#2C57C4;border-radius:3px;animation:eq 1s ease-in-out infinite .3s;transform-origin:bottom"></span>
+              <span style="width:5px;height:48px;background:#2C57C4;border-radius:3px;animation:eq 1s ease-in-out infinite .15s;transform-origin:bottom"></span>
+              <span style="width:5px;height:24px;background:#093095;border-radius:3px;animation:eq 1s ease-in-out infinite .25s;transform-origin:bottom"></span>
+              <span style="width:5px;height:44px;background:#093095;border-radius:3px;animation:eq 1s ease-in-out infinite .35s;transform-origin:bottom"></span>
+            </div>
+            <button style="width:76px;height:76px;border-radius:50%;border:6px solid #D1DAF3;background:#093095;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;cursor:pointer;box-shadow:0 14px 30px -10px rgba(9,48,149,.6)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+            <p style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:22px;color:#051B54;margin:4px 0 2px">0:06</p>
+            <p style="font-size:12px;color:#8A8FA3;margin:0">Recording · auto-stops at 10s</p>
+          </div>
+          <div style="background:#fff;border:1.5px solid #EEF1FB;border-radius:20px;padding:18px;margin-bottom:18px;box-shadow:0 14px 30px -24px rgba(5,27,84,.3)">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px"><h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:16px;color:#051B54;margin:0">Analysis Result</h4><span style="background:#FFF3E0;color:#C77700;padding:3px 9px;border-radius:7px;font-size:10px;font-weight:700">DEMO</span></div>
+            <div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span style="color:#5B6070">Dry cough</span><span style="font-weight:700;color:#051B54">72%</span></div><div style="height:8px;border-radius:4px;background:#EEF1FB;overflow:hidden"><div style="width:72%;height:100%;background:#093095;border-radius:4px"></div></div></div>
+            <div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span style="color:#5B6070">Wet / productive</span><span style="font-weight:700;color:#051B54">21%</span></div><div style="height:8px;border-radius:4px;background:#EEF1FB;overflow:hidden"><div style="width:21%;height:100%;background:#2C57C4;border-radius:4px"></div></div></div>
+            <div><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span style="color:#5B6070">Wheeze detected</span><span style="font-weight:700;color:#051B54">7%</span></div><div style="height:8px;border-radius:4px;background:#EEF1FB;overflow:hidden"><div style="width:7%;height:100%;background:#9AB0E8;border-radius:4px"></div></div></div>
+            <p style="margin:14px 0 0;font-size:10.5px;color:#9AA0B4;line-height:1.4">Screening only, not a diagnosis. Audio was analysed on-device and deleted.</p>
+          </div>
+          <button style="width:100%;height:52px;border:1.5px solid #093095;border-radius:15px;background:#EEF1FB;color:#093095;font-family:'Poppins';font-weight:600;font-size:14.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Attach to my triage</button>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 12 RECORDS ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">12 · Health Records</span>
+      <div class="scr" style="width:390px;height:844px;background:#F1F3FC;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="padding:6px 24px 4px"><h2 style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:24px;color:#051B54;margin:0">Health Records</h2></div>
+        <div style="margin:14px 24px 4px;background:#FFF7E6;border:1px solid #F5E3B8;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C77700" stroke-width="1.9" stroke-linecap="round"><path d="M12 2 2 20h20z"/><path d="M12 9v5M12 17h.01"/></svg><span style="font-size:12px;color:#8A6A10">Showing cached data · last synced 9:12 AM</span></div>
+        <div class="scr" style="flex:1;overflow-y:auto;padding:16px 24px 30px;display:flex;flex-direction:column;gap:13px">
+          <sc-for list="{{ records }}" as="r" hint-placeholder-count="4">
+            <div style="background:#fff;border-radius:18px;padding:15px;display:flex;align-items:center;gap:14px;box-shadow:0 14px 30px -24px rgba(5,27,84,.3)">
+              <div style="width:48px;height:48px;border-radius:14px;background:#EEF1FB;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg></div>
+              <div style="flex:1"><h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:15px;color:#051B54;margin:0 0 3px">{{ r.title }}</h4><span style="font-size:12px;color:#8A8FA3">{{ r.type }} · {{ r.date }}</span></div>
+              <span style="background:#EEF1FB;color:#093095;padding:4px 9px;border-radius:8px;font-size:10.5px;font-weight:700">{{ r.tag }}</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C7CEDE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ============ 13 PRESCRIPTIONS ============ -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:16px">
+      <span style="align-self:flex-start;background:#D1DAF3;color:#093095;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600">13 · Prescriptions</span>
+      <div class="scr" style="width:390px;height:844px;background:#F1F3FC;border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(5,27,84,.4),0 0 0 1px rgba(5,27,84,.04);flex-shrink:0;color:#373739">
+        <div style="height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px"><span style="font-size:16px;font-weight:600;color:#051B54">9:41</span><div style="display:flex;align-items:center;gap:7px;color:#051B54"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10" y="1.5" width="3" height="10.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a11 11 0 0 1 15 0M3.5 7.5a7 7 0 0 1 10 0M6 10.3a3 3 0 0 1 5 0"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="1" y="1" width="21" height="11" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" width="2" height="4" rx="1" fill="currentColor"/></svg></div></div>
+        <div style="padding:6px 24px 4px"><h2 style="font-family:'League Spartan',sans-serif;font-weight:800;font-size:24px;color:#051B54;margin:0">Prescriptions</h2></div>
+        <div class="scr" style="flex:1;overflow-y:auto;padding:18px 24px 30px;display:flex;flex-direction:column;gap:14px">
+          <sc-for list="{{ prescriptions }}" as="p" hint-placeholder-count="3">
+            <div style="background:#fff;border-radius:20px;padding:17px;box-shadow:0 14px 30px -24px rgba(5,27,84,.3)">
+              <div style="display:flex;align-items:flex-start;gap:14px">
+                <div style="width:46px;height:46px;border-radius:14px;background:#EEF1FB;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#093095" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/></svg></div>
+                <div style="flex:1"><h4 style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:16px;color:#051B54;margin:0 0 3px">{{ p.med }}</h4><span style="font-size:12px;color:#8A8FA3">by {{ p.by }}</span></div>
+                <span style="padding:5px 11px;border-radius:9px;font-size:11px;font-weight:600;background: {{ p.chipbg }};color: {{ p.chipfg }}">{{ p.status }}</span>
+              </div>
+              <div style="margin-top:13px;padding:11px 14px;background:#F1F3FC;border-radius:12px;font-size:12.5px;color:#5B6070">{{ p.detail }}</div>
+            </div>
+          </sc-for>
+          <button style="width:100%;height:52px;border:1.6px dashed #093095;border-radius:15px;background:transparent;color:#093095;font-family:'Poppins';font-weight:600;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Request Refill</button>
+        </div>
+      </div>
+    </figure>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const specialties = [
+      { name: 'Neurology', active: true },
+      { name: 'Dentistry', active: false },
+      { name: 'Gynecology', active: false },
+      { name: 'Cardiology', active: false },
+    ].map(s => ({
+      ...s,
+      bg: s.active ? '#093095' : '#FFFFFF',
+      fg: s.active ? '#FFFFFF' : '#051B54',
+      icbg: s.active ? 'rgba(255,255,255,.18)' : '#EEF1FB',
+      icfg: s.active ? '#FFFFFF' : '#093095',
+    }));
+
+    const popular = [
+      { name: 'Dr. Aisha Siddiqui', spec: 'Gynecology', city: 'Mississauga', rating: '4.9', initials: 'AS', fav: true },
+      { name: 'Dr. Adam Reed', spec: 'Dermatology', city: 'Brampton', rating: '4.1', initials: 'AR', fav: false },
+      { name: 'Dr. Liam Park', spec: 'Veterinary', city: 'Markham', rating: '4.4', initials: 'LP', fav: false },
+    ].map(d => ({ ...d, favbg: d.fav ? '#FDE7EC' : '#FFFFFF', favfg: d.fav ? '#E5484D' : '#C7CEDE' }));
+
+    const matchDoctors = [
+      { name: 'Dr. Warner Miller', spec: 'General Physician', hospital: 'Vihaa Hospital', rating: '4.8', next: 'Next free: 2:30 PM', initials: 'WM', open: true },
+      { name: 'Dr. Emma Thompson', spec: 'Dentist', hospital: 'Sundaram Medical', rating: '4.5', next: 'Next free: 4:00 PM', initials: 'ET', open: true },
+      { name: 'Dr. James Carter', spec: 'Cardiologist', hospital: 'City Care Clinic', rating: '4.8', next: 'No slots available', initials: 'JC', open: false },
+      { name: 'Dr. Emily Zhang', spec: 'Neurologist', hospital: 'Metro Health', rating: '4.6', next: 'Next free: Tomorrow', initials: 'EZ', open: true },
+    ].map(d => ({ ...d, nextfg: d.open ? '#1E7B3C' : '#D23B3B', btnbg: d.open ? '#093095' : '#EDEFF5', btnfg: d.open ? '#FFFFFF' : '#A8AEC1' }));
+
+    const filterChips = [
+      { name: 'All', active: false },
+      { name: 'Cardiology', active: true },
+      { name: 'Dentistry', active: false },
+      { name: 'Neurology', active: false },
+    ].map(c => ({ ...c, bg: c.active ? '#093095' : '#FFFFFF', fg: c.active ? '#FFFFFF' : '#051B54', bd: c.active ? '#093095' : '#E1E6F2' }));
+
+    const dates = [
+      { d: '26', w: 'Fri', sel: true }, { d: '27', w: 'Sat', sel: false }, { d: '28', w: 'Sun', sel: false },
+      { d: '29', w: 'Mon', sel: false }, { d: '30', w: 'Tue', sel: false },
+    ].map(x => ({ ...x, dfg: x.sel ? '#093095' : '#051B54', dbg: x.sel ? '#D1DAF3' : 'transparent', wfg: x.sel ? '#093095' : '#9AA0B4' }));
+
+    const timeSlots = [
+      { t: '5:00 PM', st: 'free' }, { t: '5:30 PM', st: 'sel' }, { t: '6:00 PM', st: 'dis' }, { t: '6:30 PM', st: 'free' },
+      { t: '7:00 PM', st: 'dis' }, { t: '7:30 PM', st: 'dis' }, { t: '8:00 PM', st: 'free' }, { t: '8:30 PM', st: 'free' },
+    ].map(s => {
+      const map = {
+        free: { bg: '#FFFFFF', fg: '#051B54', bd: '#E1E6F2' },
+        sel: { bg: '#093095', fg: '#FFFFFF', bd: '#093095' },
+        dis: { bg: '#EDEFF5', fg: '#A8AEC1', bd: '#EDEFF5' },
+      };
+      return { ...s, ...map[s.st] };
+    });
+
+    const paymentMethods = [
+      { key: 'mc', active: true }, { key: 'pp', active: false }, { key: 'ap', active: false },
+    ].map(m => ({ ...m, bd: m.active ? '#093095' : '#E1E6F2', bw: m.active ? '2px' : '1.5px' }));
+
+    const upcoming = [
+      { name: 'Dr. Belinda Lehner', spec: 'Cardiology', time: 'Today · 7:00 PM', status: 'Confirmed', initials: 'BL', join: true },
+      { name: 'Dr. Warner Miller', spec: 'General Physician', time: '14 Mar · 10:30 AM', status: 'Upcoming', initials: 'WM', join: false },
+    ];
+    const past = [
+      { name: 'Dr. Adam Reed', spec: 'Dermatology', time: '2 Mar · 3:00 PM', status: 'Completed', initials: 'AR', struck: false },
+      { name: 'Dr. Aisha Siddiqui', spec: 'Gynecology', time: '18 Feb · 11:00 AM', status: 'Cancelled', initials: 'AS', struck: true },
+    ];
+    const chipColor = { Confirmed: ['#E7F0FF', '#093095'], Upcoming: ['#FFF3E0', '#C77700'], Completed: ['#E6F4EA', '#1E7B3C'], Cancelled: ['#FCE8E8', '#D23B3B'] };
+    const mapAppt = a => ({ ...a, chipbg: chipColor[a.status][0], chipfg: chipColor[a.status][1], namefg: a.struck ? '#9AA0B4' : '#051B54', deco: a.struck ? 'line-through' : 'none' });
+
+    const chat = [
+      { who: 'a', text: "Hi Trystan — I'm here to understand your symptoms. What's bothering you today?" },
+      { who: 'u', text: "Sharp headache and a mild fever since this morning." },
+      { who: 'a', text: 'Thanks. Any nausea, light sensitivity, or neck stiffness?' },
+      { who: 'u', text: 'A little light sensitivity, no neck stiffness.' },
+    ].map(m => ({
+      ...m,
+      align: m.who === 'u' ? 'flex-end' : 'flex-start',
+      bg: m.who === 'u' ? '#093095' : '#FFFFFF',
+      fg: m.who === 'u' ? '#FFFFFF' : '#373739',
+      radius: m.who === 'u' ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+    }));
+
+    const records = [
+      { title: 'Blood Test — CBC', date: '12 Mar 2026', type: 'Lab Report', tag: 'PDF' },
+      { title: 'Triage Session', date: '10 Mar 2026', type: 'Symptom Check', tag: 'AI' },
+      { title: 'Cough Analysis', date: '8 Mar 2026', type: 'Audio Screen', tag: 'DEMO' },
+      { title: 'X-ray Screening', date: '2 Mar 2026', type: 'Imaging', tag: 'IMG' },
+    ];
+    const prescriptions = [
+      { med: 'Amoxicillin 500mg', by: 'Dr. Belinda Lehner', detail: '1 tablet · 3× daily · 7 days', status: 'Active' },
+      { med: 'Paracetamol 650mg', by: 'Dr. Warner Miller', detail: 'As needed · max 4 per day', status: 'Filled' },
+      { med: 'Cetirizine 10mg', by: 'Dr. Adam Reed', detail: '1 tablet · at night · 14 days', status: 'Pending' },
+    ].map(p => {
+      const c = { Active: ['#E7F0FF', '#093095'], Filled: ['#E6F4EA', '#1E7B3C'], Pending: ['#FFF3E0', '#C77700'] };
+      return { ...p, chipbg: c[p.status][0], chipfg: c[p.status][1] };
+    });
+
+    return { specialties, popular, matchDoctors, filterChips, dates, timeSlots, paymentMethods,
+      upcoming: upcoming.map(mapAppt), past: past.map(mapAppt), chat, records, prescriptions };
+  }
+}
+</script>
+</body>
+</html>
