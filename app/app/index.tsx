@@ -1,6 +1,7 @@
 import * as Device from 'expo-device';
 import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Link } from 'expo-router';
 
 import { AnimatedIcon } from '@/components/animated-icon';
 import { HintRow } from '@/components/hint-row';
@@ -53,6 +54,15 @@ export default function HomeScreen() {
             title="Fresh start"
             hint={<ThemedText type="code">npm run reset-project</ThemedText>}
           />
+          <Link href="/(patient)/reports" style={styles.devLink}>
+            <ThemedText type="code">View Patient Screens /(patient)/reports</ThemedText>
+          </Link>
+          <Link href="/(doctor)" style={styles.devLink}>
+            <ThemedText type="code">View Provider Screens /(doctor)</ThemedText>
+          </Link>
+          <Link href="/(pharmacy)" style={styles.devLink}>
+            <ThemedText type="code">View Pharmacy Screens /(pharmacy)</ThemedText>
+          </Link>
         </ThemedView>
 
         {Platform.OS === 'web' && <WebBadge />}
@@ -95,4 +105,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.four,
     borderRadius: Spacing.four,
   },
+  devLink: {
+    marginTop: 10,
+    alignSelf: 'center',
+  }
 });
