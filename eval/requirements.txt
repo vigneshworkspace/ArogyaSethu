@@ -1,0 +1,13 @@
+# Dependencies for the vignette evaluation harness (PRD §16).
+#
+# Deliberately tiny: the harness is a black-box HTTP client. It must be
+# installable WITHOUT the gateway's heavy stack (onnxruntime, google-genai,
+# fastrtc) so it can be pointed at a deployed gateway from any machine.
+#
+#   py -3.13 -m venv .venv
+#   .venv/Scripts/python -m pip install -r requirements.txt
+
+httpx==0.28.*
+
+# --- dev / test only -------------------------------------------------------
+pytest==8.*

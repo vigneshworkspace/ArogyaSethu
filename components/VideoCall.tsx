@@ -6,7 +6,7 @@ import AgoraRTC, {
   IMicrophoneAudioTrack
 } from 'agora-rtc-sdk-ng';
 import { User as AppUser, CallState } from '../types';
-import { AGORA_APP_ID, AGORA_TOKEN, roomChannel } from '../services/agora';
+import { AGORA_APP_ID, fetchRtcToken, apptChannel, VideoNotConfiguredError } from '../services/agora';
 
 interface VideoCallProps {
   user: AppUser;
@@ -21,7 +21,9 @@ interface VideoCallProps {
 }
 
 export const VideoCall: React.FC<VideoCallProps> = ({ user, onLeaveCall, channelName, peerName }) => {
-  const channel = channelName || roomChannel(user.id);
+  // Real calls always pass a per-appointment channel. The fallback exists only
+  // so a stray navigation doesn't crash — the token endpoint will 403 it.
+  const channel = channelName || apptChannel(`self-${user.id}`);
 
   const [callState, setCallState] = useState<CallState>({
     isInCall: false,
@@ -101,10 +103,21 @@ export const VideoCall: React.FC<VideoCallProps> = ({ user, onLeaveCall, channel
 
     try {
       setJoinError(null);
-      // RTC web supports string UIDs (<=255 ASCII chars); user.id keeps both
-      // participants distinct and stable across the call.
-      await client.join(AGORA_APP_ID, channel, AGORA_TOKEN, user.id);
+      // Real RTC token minted server-side (Job 4). uid null: token is minted
+      // with uid 0 (wildcard) — let Agora assign a numeric uid; do NOT pass a
+      // string uid against a uid-0 token.
+      const token = await fetchRtcToken(channel);
+      await client.join(AGORA_APP_ID, channel, token, null);
       hasJoinedRef.current = true;
+
+      // Tokens live ~1 h — renew in place so long calls don't drop.
+      client.on('token-privilege-will-expire', async () => {
+        try {
+          await client.renewToken(await fetchRtcToken(channel));
+        } catch (err) {
+          console.error('Token renewal failed:', err);
+        }
+      });
 
       let localAudioTrack: IMicrophoneAudioTrack | null = null;
       let localVideoTrack: ICameraVideoTrack | null = null;
@@ -146,7 +159,11 @@ export const VideoCall: React.FC<VideoCallProps> = ({ user, onLeaveCall, channel
     } catch (err: any) {
       console.error('Failed to join call:', err);
       hasJoinedRef.current = false;
-      setJoinError(err?.message || 'Could not join the call.');
+      if (err instanceof VideoNotConfiguredError) {
+        setJoinError('Video calling is not configured on the server (Agora keys missing).');
+      } else {
+        setJoinError(err?.message || 'Could not join the call.');
+      }
     }
   };
 

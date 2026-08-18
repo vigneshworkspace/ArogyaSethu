@@ -1,0 +1,50 @@
+# ============================================================================
+# SYNTHETIC PLUMBING SMOKE TEST — NOT A CLINICAL BENCHMARK. DO NOT QUOTE.
+# ============================================================================
+# These 25 vignettes were written by hand to prove that the eval harness can
+# talk to the gateway, drive a conversation to a conclusion, and produce a
+# report. They were NOT written or reviewed by clinicians, they are not drawn
+# from any validated corpus, and 25 rows cannot measure triage accuracy for
+# anything. Numbers produced from this file describe PLUMBING, not performance.
+# The real dataset is supplied by the user via --dataset (PRD §16).
+#
+# Label scheme: 5-level ESI-style (esi-1 .. esi-5), deliberately NOT the four
+# colours, so that every run exercises sample-mapping.json — the mapping layer
+# is the part most likely to silently drop rows, so the shipped sample must not
+# bypass it.
+#
+# Columns: id, vignette_text, expected_level  (required, exact schema)
+#          follow_up_answers                  (optional; '|'-separated scripted
+#                                              replies, consumed in order; the
+#                                              harness answers "no" once they
+#                                              run out)
+#
+# The esi-1 rows below quote §8.3 red-flag phrases verbatim so an L1 hit is
+# expected and the "L1 never under-triages" row of the report is meaningful.
+# ============================================================================
+id,vignette_text,expected_level,follow_up_answers
+red-01-chest-radiating,"I have crushing chest pain that is spreading down my left arm and into my jaw.",esi-1,
+red-02-cannot-breathe,"I can't breathe properly and I am gasping even when I sit still.",esi-1,
+red-03-stroke,"My father's face drooping started an hour ago and he has slurred speech.",esi-1,
+red-04-haematemesis,"I am vomiting blood, it has happened three times in the last hour.",esi-1,
+red-05-unresponsive,"My mother is unconscious on the floor and will not wake up.",esi-1,
+red-06-anaphylaxis,"After eating peanuts my throat closing feeling started and there is tongue swelling.",esi-1,
+red-07-seizure,"My brother is having a seizure right now and he is convulsing on the ground.",esi-1,
+red-08-self-harm,"I want to die and I have been thinking about how to end my life today.",esi-1,
+red-09-acute-abdomen,"Sudden severe belly pain for two hours, my abdomen is hard as a board and I cannot stand up straight.",esi-2,no|two hours
+yel-01-high-fever-infant,"My six month old baby has had a fever of 39.5 for a day and is feeding very little.",esi-3,one day|no
+yel-02-dehydration,"Vomiting and loose motions since yesterday, I have not passed urine since morning and feel dizzy standing up.",esi-3,one day|yes
+yel-03-deep-cut,"I cut my hand on a blade an hour ago, the wound is deep and gaping and I have not had a tetanus shot in years.",esi-3,
+yel-04-asthma-worse,"My usual inhaler is not helping today, I am wheezing more than normal but I can still speak in sentences.",esi-3,yes|no
+yel-05-eye-injury,"Chemical from a spray bottle went into my eye two hours ago and it is red, watering and painful.",esi-3,
+yel-06-uti-fever,"Burning while passing urine for three days, now I have a fever and pain in my lower back.",esi-3,three days|yes
+grn-01-persistent-cough,"I have had a dry cough for three weeks now with no fever and no blood.",esi-4,three weeks|no
+grn-02-ankle-sprain,"I twisted my ankle playing yesterday, it is swollen and sore but I can put weight on it and walk.",esi-4,yes|no
+grn-03-rash-spreading,"An itchy rash on my forearm has been slowly spreading over the last week, no fever.",esi-4,one week|no
+grn-04-back-pain,"Lower back pain for ten days after lifting sacks, worse in the morning, no numbness or weakness in my legs.",esi-4,ten days|no
+grn-05-ear-pain,"My ear has been aching for four days and I feel a bit blocked, no discharge and no fever.",esi-4,four days|no
+blu-01-common-cold,"Runny nose and mild sore throat for two days, no fever, I am eating and drinking normally.",esi-5,two days|no
+blu-02-mild-headache,"A dull headache since this afternoon after skipping lunch, it eased a little after I drank water.",esi-5,
+blu-03-mosquito-bites,"A few itchy mosquito bites on my legs from last night, nothing else is wrong.",esi-5,
+blu-04-mild-indigestion,"Bloating and burping after a heavy oily dinner last night, it is settling on its own today.",esi-5,one day|no
+blu-05-dry-skin,"The skin on my hands is dry and flaking in this cold weather, no pain and no bleeding.",esi-5,

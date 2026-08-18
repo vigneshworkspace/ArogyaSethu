@@ -1,128 +1,301 @@
-import React from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+// Doctor X-ray screening (Task 11). On-device Swin inference — the image is
+// preprocessed and classified locally and NEVER uploaded (D5). Only metadata
+// (label + probabilities + modelVersion) may be saved to a patient record.
+//
+// Frosted Care (design.md): the ONE oversized element is the 64px <MetricBlock>
+// numeral carrying the top confidence. The radiograph itself is never tinted or
+// overlaid — it sits inside a heavy-glass frame with `overflow: 'hidden'`, on the
+// bare pixels the clinician needs to read. The AI disclaimer and every error are
+// <SafetyNote>s (4px alert bar), never red text or an amber panel (§8); a stub
+// result reads as <Chip tone="warn">. Inference and its thresholds are untouched.
+
+import React, { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import Svg, { Path, Rect, Circle } from 'react-native-svg';
-import { xrayBars } from '../../src/data/provider-mock-screens';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import Svg, { Path } from 'react-native-svg';
+import * as ImagePicker from 'expo-image-picker';
+
+import { modelManager } from '@/models/manager';
+import type { XrayResult } from '@/models/types';
+import { PreprocessError } from '@/models/preprocess/image';
+import { useDjangoApi } from '@/api/django';
+import { useIsOnline } from '@/sync/useConnectivity';
+import { ProbabilityBars } from '@/components/ProbabilityBars';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import {
+  ButtonRow,
+  Chip,
+  FrostedCanvas,
+  Glass,
+  MetricBlock,
+  Meta,
+  SafetyNote,
+  SectionLabel,
+} from '@/components/frosted';
+import { colors, font, sizes, space, type } from '@/theme/tokens';
+import { t, type Lang } from '@/i18n';
+
+const LANG: Lang = 'en';
+
+// Demo screening shown by default so the full screen (result card + confidence
+// bars + Save action) is visible before any image is picked. Replaced by a real
+// on-device inference once the clinician analyzes an image. `stub: true` so the
+// DEMO badge renders.
+const DEMO_RESULT: XrayResult = {
+  label: 'Pneumonia',
+  probabilities: { Pneumonia: 0.68, 'Pleural effusion': 0.16, Normal: 0.11, Nodule: 0.05 },
+  modelVersion: 'demo',
+  stub: true,
+};
 
 export default function DoctorXrayScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ patientId?: string }>();
+  const { request } = useDjangoApi();
+  const online = useIsOnline();
+
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [result, setResult] = useState<XrayResult | null>(DEMO_RESULT);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+
+  const pick = useCallback(async (fromCamera: boolean) => {
+    setError(null);
+    setResult(null);
+    const perm = fromCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError(t(LANG, 'xray.permissionDenied'));
+      return;
+    }
+    const res = fromCamera
+      ? await ImagePicker.launchCameraAsync({ quality: 1 })
+      : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 1,
+        });
+    if (res.canceled || !res.assets || res.assets.length === 0) return;
+    setImageUri(res.assets[0].uri);
+  }, []);
+
+  const analyze = useCallback(async () => {
+    if (!imageUri || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const adapter = modelManager.getXrayAdapter();
+      const r = await adapter.predict(imageUri);
+      setResult(r);
+    } catch (err) {
+      setError(err instanceof PreprocessError ? t(LANG, 'xray.readError') : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }, [imageUri, busy]);
+
+  const save = useCallback(async () => {
+    if (!result || !online) return;
+    // Optional link to a patient record; null when opened without one.
+    const patientId = params.patientId ? params.patientId : null;
+    // Confidence for the predicted label, falling back to the top probability.
+    const values = Object.values(result.probabilities);
+    const confidence = result.probabilities[result.label] ?? (values.length ? Math.max(...values) : 0);
+    // METADATA ONLY — the image URI / bytes are NEVER sent (D5). We keep just
+    // the source filename for provenance, not the pixels.
+    const filename = imageUri ? imageUri.split('/').pop() ?? null : null;
+    setSaveMsg(null);
+    try {
+      await request('/api/xray-screenings/', {
+        method: 'POST',
+        body: JSON.stringify({
+          patientId,
+          label: result.label,
+          confidence,
+          probabilities: result.probabilities,
+          modelVersion: result.modelVersion,
+          isStub: result.stub,
+          metadata: filename ? { filename } : {},
+        }),
+      });
+      // The endpoint now exists — Save persists the screening and confirms.
+      setSaveMsg('Screening saved to patient record.');
+      router.push('/(doctor)');
+    } catch {
+      setSaveMsg('Could not save the screening — please try again.');
+    }
+  }, [result, online, params.patientId, imageUri, request, router]);
+
+  // Display-only mirror of the confidence `save()` already sends. No threshold,
+  // no ranking and no inference behaviour is derived from this.
+  const probValues = result ? Object.values(result.probabilities) : [];
+  const topProb = result
+    ? result.probabilities[result.label] ?? (probValues.length ? Math.max(...probValues) : 0)
+    : 0;
+  const topPct = Math.max(0, Math.min(100, Math.round(topProb * 100)));
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <FrostedCanvas style={{ paddingTop: insets.top }}>
+      <ScreenHeader title={t(LANG, 'xray.title')} />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#051B54" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-            <Path d="m15 18-6-6 6-6"/>
-          </Svg>
-        </Pressable>
-        <Text style={styles.headerTitle}>X-ray Screening</Text>
-      </View>
-
-      <ScrollView style={styles.content} contentContainerStyle={styles.scrollInner}>
-
-        {/* Placeholder */}
-        <View style={styles.imagePlaceholder}>
-          <Svg width={150} height={180} viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.28)" strokeWidth={1} strokeLinecap="round">
-            <Path d="M8 3v4M16 3v4M6 7h12l-1 4H7zM7 11c-1 3-1 7 0 10M17 11c1 3 1 7 0 10M9 12v9M15 12v9M9 14h6M9 17h6"/>
-          </Svg>
-          <View style={styles.filenameChip}>
-            <Text style={styles.filenameText}>chest_ap_menon.dcm</Text>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={[styles.scrollInner, { paddingBottom: insets.bottom + 40 }]}
+        showsVerticalScrollIndicator={false}>
+        {/* ── the radiograph: framed in glass, never tinted ───────── */}
+        <Glass level="heavy" style={styles.imageFrame}>
+          <View style={styles.imageInner}>
+            {imageUri ? (
+              <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="contain" />
+            ) : (
+              <Svg width={150} height={180} viewBox="0 0 24 24" fill="none" stroke="rgba(29,26,40,0.14)" strokeWidth={1} strokeLinecap="round">
+                <Path d="M8 3v4M16 3v4M6 7h12l-1 4H7zM7 11c-1 3-1 7 0 10M17 11c1 3 1 7 0 10M9 12v9M15 12v9M9 14h6M9 17h6" />
+              </Svg>
+            )}
           </View>
-        </View>
+        </Glass>
 
-        {/* Action Buttons */}
-        <View style={styles.actionButtonsRow}>
-          <Pressable style={styles.actionBtn} onPress={() => {}}>
-             <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
-               <Rect x={3} y={3} width={18} height={18} rx={3}/>
-               <Circle cx={9} cy={9} r={2}/>
-               <Path d="m21 15-5-5L5 21"/>
-             </Svg>
-             <Text style={styles.actionBtnText}>Choose image</Text>
+        {/* Source actions. Hand-rolled rather than <GhostButton> only because the
+            primitives carry no `testID` passthrough and these are E2E hooks. */}
+        <ButtonRow style={styles.actionsRow}>
+          <Pressable
+            testID="xray-pick"
+            style={({ pressed }) => [styles.ghostBtn, styles.flex1, pressed && styles.ghostBtnPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={t(LANG, 'xray.pick')}
+            onPress={() => void pick(false)}>
+            <Text style={styles.ghostBtnText}>{t(LANG, 'xray.pick')}</Text>
           </Pressable>
-          <Pressable style={styles.actionBtn} onPress={() => {}}>
-             <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
-               <Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-               <Circle cx={12} cy={13} r={4}/>
-             </Svg>
-             <Text style={styles.actionBtnText}>Take photo</Text>
+          <Pressable
+            testID="xray-shoot"
+            style={({ pressed }) => [styles.ghostBtn, styles.flex1, pressed && styles.ghostBtnPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={t(LANG, 'xray.shoot')}
+            onPress={() => void pick(true)}>
+            <Text style={styles.ghostBtnText}>{t(LANG, 'xray.shoot')}</Text>
           </Pressable>
-        </View>
+        </ButtonRow>
 
-        {/* Result Card */}
-        <View style={styles.resultCard}>
-          <View style={styles.resultHeaderRow}>
-            <Text style={styles.resultTitle}>Screening Result</Text>
-            <View style={styles.demoChip}>
-              <Text style={styles.demoText}>DEMO</Text>
-            </View>
-          </View>
+        {imageUri ? (
+          <Pressable
+            testID="xray-analyze"
+            style={({ pressed }) => [styles.inkBtn, pressed && styles.inkBtnPressed, busy && styles.disabled]}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel={t(LANG, 'xray.analyze')}
+            accessibilityState={{ disabled: busy }}
+            onPress={() => void analyze()}>
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.inkBtnText}>{t(LANG, 'xray.analyze')}</Text>}
+          </Pressable>
+        ) : null}
 
-          <View style={styles.resultMainRow}>
-            <View style={styles.amberDot} />
-            <View>
-              <Text style={styles.likelyText}>Likely: Pneumonia</Text>
-              <Text style={styles.confidenceText}>68% confidence · review advised</Text>
-            </View>
-          </View>
+        {error ? <SafetyNote style={styles.note}>{error}</SafetyNote> : null}
 
-          {xrayBars.map((b, i) => (
-            <View key={i} style={styles.barRow}>
-              <View style={styles.barLabels}>
-                <Text style={styles.barName}>{b.label}</Text>
-                <Text style={[styles.barValText, { color: b.valfg }]}>{b.val}</Text>
+        {result ? (
+          <>
+            {/* ── the ONE oversized element ─────────────────────────── */}
+            <MetricBlock
+              label={t(LANG, 'xray.result')}
+              value={`${topPct}%`}
+              captionTop={result.label}
+              captionBottom="confidence"
+              captionBottomColor={colors.body}
+              trackPct={topPct}
+              style={styles.metric}
+            />
+
+            <Glass level="soft" padding={space.glass}>
+              <View style={styles.breakdownHead}>
+                <SectionLabel style={styles.tightLabel}>Confidence</SectionLabel>
+                {result.stub ? <Chip tone="warn">{t(LANG, 'demoBadge')}</Chip> : null}
               </View>
-              <View style={styles.barTrack}>
-                <View style={[styles.barFill, { width: b.w as any, backgroundColor: b.bar }]} />
-              </View>
-            </View>
-          ))}
+              <ProbabilityBars probabilities={result.probabilities} color={colors.accent} />
+            </Glass>
 
-          <Text style={styles.disclaimerText}>Screening only, not a diagnosis. Image processed on-device; only metadata is saved.</Text>
-        </View>
+            <SafetyNote style={styles.note}>{t(LANG, 'disclaimer.ai')}</SafetyNote>
+          </>
+        ) : null}
 
-        <Pressable style={styles.saveBtn} onPress={() => router.push('/(doctor)')}>
-           <Text style={styles.saveBtnText}>Save result to record</Text>
-        </Pressable>
-
+        {result ? (
+          <Pressable
+            testID="xray-save"
+            style={({ pressed }) => [styles.inkBtn, styles.saveBtn, pressed && styles.inkBtnPressed, !online && styles.disabled]}
+            disabled={!online}
+            accessibilityRole="button"
+            accessibilityLabel={online ? t(LANG, 'xray.save') : t(LANG, 'offline.actionDisabled')}
+            accessibilityState={{ disabled: !online }}
+            onPress={() => void save()}>
+            <Text style={styles.inkBtnText}>
+              {online ? t(LANG, 'xray.save') : t(LANG, 'offline.actionDisabled')}
+            </Text>
+          </Pressable>
+        ) : null}
+        {saveMsg ? <Meta style={styles.saveMsg}>{saveMsg}</Meta> : null}
       </ScrollView>
-    </View>
+    </FrostedCanvas>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: { height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, marginBottom: 4 },
-  backButton: { position: 'absolute', left: 24, width: 44, height: 44, borderRadius: 14, backgroundColor: '#F1F3FC', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 18, color: '#051B54' },
   content: { flex: 1 },
-  scrollInner: { padding: 24, paddingBottom: 30 },
-  imagePlaceholder: { height: 230, borderRadius: 22, backgroundColor: '#151a28', alignItems: 'center', justifyContent: 'center', marginBottom: 16, overflow: 'hidden' },
-  filenameChip: { position: 'absolute', bottom: 12, left: 14, backgroundColor: 'rgba(255,255,255,.14)', paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8 },
-  filenameText: { color: '#fff', fontSize: 11, fontWeight: '600' },
-  actionButtonsRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
-  actionBtn: { flex: 1, height: 48, borderWidth: 1.5, borderColor: '#E1E6F2', borderRadius: 14, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  actionBtnText: { color: '#093095', fontSize: 13, fontWeight: '600' },
-  resultCard: { backgroundColor: '#F1F3FC', borderRadius: 20, padding: 18, marginBottom: 16 },
-  resultHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  resultTitle: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 16, color: '#051B54' },
-  demoChip: { backgroundColor: '#FFF3E0', paddingVertical: 3, paddingHorizontal: 9, borderRadius: 7 },
-  demoText: { color: '#C77700', fontSize: 10, fontWeight: '700' },
-  resultMainRow: { backgroundColor: '#fff', borderRadius: 14, paddingVertical: 13, paddingHorizontal: 15, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  amberDot: { width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#E8A81E' },
-  likelyText: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 16, color: '#051B54' },
-  confidenceText: { fontSize: 11.5, color: '#8A8FA3' },
-  barRow: { marginBottom: 11 },
-  barLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
-  barName: { fontSize: 12, color: '#5B6070' },
-  barValText: { fontSize: 12, fontWeight: '700' },
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: '#E3E8F5', overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: 4 },
-  disclaimerText: { fontSize: 10.5, color: '#9AA0B4', lineHeight: 14.7, marginTop: 8 },
-  saveBtn: { width: '100%', height: 52, borderRadius: 15, backgroundColor: '#093095', alignItems: 'center', justifyContent: 'center' },
-  saveBtnText: { color: '#fff', fontSize: 14.5, fontWeight: '600' },
+  scrollInner: { paddingHorizontal: sizes.screenHPad, paddingTop: 20 },
+  flex1: { flex: 1 },
+
+  imageFrame: { overflow: 'hidden' },
+  // The clinical pixels: no wash, no tint, no overlay above this view.
+  imageInner: { height: 230, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  preview: { width: '100%', height: '100%' },
+
+  actionsRow: { marginTop: space.section },
+
+  // design.md §6 button spec, inlined so the testIDs survive.
+  ghostBtn: {
+    height: sizes.buttonHeight,
+    borderRadius: sizes.buttonRadius,
+    borderWidth: 1,
+    borderColor: colors.rimBright,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  ghostBtnPressed: { backgroundColor: 'rgba(255,255,255,0.78)' },
+  ghostBtnText: { ...type.button, color: colors.ink },
+  inkBtn: {
+    height: sizes.buttonHeight,
+    borderRadius: sizes.buttonRadius,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    marginTop: space.label,
+  },
+  inkBtnPressed: { backgroundColor: colors.primaryMid },
+  inkBtnText: { ...type.button, color: '#FFFFFF' },
+  disabled: { opacity: 0.5 },
+
+  note: { marginTop: space.label },
+  metric: { marginTop: space.section, marginBottom: space.section },
+  breakdownHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: space.label,
+  },
+  tightLabel: { marginBottom: 0 },
+
+  saveBtn: { marginTop: space.section },
+  saveMsg: { textAlign: 'center', marginTop: 10, fontFamily: font.body },
 });

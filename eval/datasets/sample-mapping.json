@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "description": "Label mapping for sample-vignettes.csv (SYNTHETIC SMOKE TEST, not a benchmark). Maps a 5-level ESI-style scheme onto the four Arogya Sethu urgency levels (PRD §6), and passes the four colours through unchanged so a dataset already using them needs no edits. Every label a dataset uses MUST appear here: the harness aborts the whole run on an unmapped label rather than dropping the row, because a silently skipped vignette inflates every rate in the report.",
+  "caseSensitive": false,
+  "mapping": {
+    "esi-1": "RED",
+    "esi-2": "RED",
+    "esi-3": "YELLOW",
+    "esi-4": "GREEN",
+    "esi-5": "BLUE",
+
+    "RED": "RED",
+    "YELLOW": "YELLOW",
+    "GREEN": "GREEN",
+    "BLUE": "BLUE"
+  }
+}

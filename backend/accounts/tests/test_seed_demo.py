@@ -60,6 +60,7 @@ class SeedDemoTests(TestCase):
 
     def test_doctors_have_pincode_rating_and_14_days_of_slots(self):
         doctors = list(Doctor.objects.all())
+        # 8 directory doctors + the linked demo doctor = 9, each with 14 days of slots.
         self.assertEqual(len(doctors), 9)
 
         today = date.today()

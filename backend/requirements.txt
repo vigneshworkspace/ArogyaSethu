@@ -18,6 +18,13 @@ drf-spectacular==0.27.2
 # CORS for the Vite dev server + deployed frontend
 django-cors-headers==4.3.1
 
+# Agora RTC token signing (video/services.py). Only imported when
+# AGORA_APP_CERTIFICATE is set; a testing-mode project runs without it.
+# Emits the legacy `006` AccessToken, which Agora still accepts. This is the
+# only Agora token package on PyPI and it is unmaintained (2021) — if it ever
+# stops working, vendor AgoraIO/Tools DynamicKey/AgoraDynamicKey/python3.
+agora-token-builder==1.0.0
+
 # 12-factor config
 django-environ==0.11.2
 dj-database-url==2.2.0

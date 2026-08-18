@@ -1,214 +1,130 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Icons } from '../ui/Icons';
 import { Avatar, useToast } from '../ui/primitives';
 import { Pill } from '../ConsultationCard';
+import type { BillingPrefill } from '../../types';
+import { listPrescriptions, fillPrescription, rejectPrescription, ApiPrescription, ApiError } from '../../services/api';
 import '../styles/roles.css';
 
-type RxStatus = 'new' | 'verifying' | 'filling' | 'ready';
-
-interface Prescription {
-  id: string;
-  patient: string;
-  mrn: string;
-  prescriber: string;
-  items: { name: string; dose: string; qty: number }[];
-  received: string;
-  priority: 'routine' | 'urgent';
-  status: RxStatus;
+interface PrescriptionQueueProps {
+    t?: any;
+    // Optional handoff into Billing (Job 7). When absent, Fill posts directly.
+    onFill?: (p: BillingPrefill) => void;
 }
 
-const seed: Prescription[] = [
-  {
-    id: 'RX-2041',
-    patient: 'John Doe',
-    mrn: 'MRN001',
-    prescriber: 'Dr. Emily Carter',
-    items: [{ name: 'Amoxicillin', dose: '500mg', qty: 21 }],
-    received: '10:24',
-    priority: 'urgent',
-    status: 'filling',
-  },
-  {
-    id: 'RX-2042',
-    patient: 'Maria Garcia',
-    mrn: 'MRN004',
-    prescriber: 'Dr. Linda Harris',
-    items: [
-      { name: 'Cetirizine', dose: '10mg', qty: 30 },
-      { name: 'Prednisone', dose: '10mg', qty: 10 },
-    ],
-    received: '10:11',
-    priority: 'routine',
-    status: 'new',
-  },
-  {
-    id: 'RX-2043',
-    patient: 'David Lee',
-    mrn: 'MRN005',
-    prescriber: 'Dr. Sarah Chen',
-    items: [{ name: 'Lisinopril', dose: '10mg', qty: 90 }],
-    received: '09:52',
-    priority: 'routine',
-    status: 'verifying',
-  },
-  {
-    id: 'RX-2044',
-    patient: 'Jane Smith',
-    mrn: 'MRN002',
-    prescriber: 'Dr. Kevin Lee',
-    items: [{ name: 'Metformin', dose: '500mg', qty: 60 }],
-    received: '09:30',
-    priority: 'routine',
-    status: 'new',
-  },
-];
+export const PrescriptionQueue: React.FC<PrescriptionQueueProps> = ({ t, onFill }) => {
+    const toast = useToast();
+    const [list, setList] = useState<ApiPrescription[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
 
-const statusMeta: Record<RxStatus, { tone: 'info' | 'warn' | 'live' | 'ok'; label: string }> = {
-  new: { tone: 'info', label: 'New' },
-  verifying: { tone: 'warn', label: 'Verifying' },
-  filling: { tone: 'live', label: 'Filling' },
-  ready: { tone: 'ok', label: 'Ready' },
-};
+    const refetch = () => setReloadKey((k) => k + 1);
 
-const nextStatus: Record<RxStatus, RxStatus> = {
-  new: 'verifying',
-  verifying: 'filling',
-  filling: 'ready',
-  ready: 'ready',
-};
+    useEffect(() => {
+        const ctrl = new AbortController();
+        setLoading(true);
+        setError(false);
+        listPrescriptions('pending')
+            .then((page) => { if (!ctrl.signal.aborted) { setList(page.results ?? []); setLoading(false); } })
+            .catch(() => { if (!ctrl.signal.aborted) { setError(true); setLoading(false); } });
+        return () => ctrl.abort();
+    }, [reloadKey]);
 
-const advanceLabel: Record<RxStatus, string> = {
-  new: 'Start Verify',
-  verifying: 'Begin Filling',
-  filling: 'Mark Ready',
-  ready: 'Dispensed',
-};
+    const fill = async (rx: ApiPrescription) => {
+        // If a Billing handoff is wired (Job 7), prefer it — it fills as part of billing.
+        if (onFill) {
+            onFill({ prescriptionId: rx.id, medication: rx.medication, qty: rx.quantity, patientName: rx.patientName });
+            return;
+        }
+        try {
+            await fillPrescription(rx.id);
+            toast(`${rx.medication} filled`);
+            refetch();
+        } catch (e) {
+            const detail = e instanceof ApiError ? (e.body?.detail || `Error ${e.status}`) : 'Could not fill';
+            toast(String(detail));
+            refetch();
+        }
+    };
 
-export const PrescriptionQueue: React.FC<{ t?: any }> = ({ t }) => {
-  const toast = useToast();
-  const [list, setList] = useState<Prescription[]>(seed);
+    const reject = async (rx: ApiPrescription) => {
+        try {
+            await rejectPrescription(rx.id);
+            toast(`${rx.medication} rejected`);
+            refetch();
+        } catch (e) {
+            const detail = e instanceof ApiError ? (e.body?.detail || `Error ${e.status}`) : 'Could not reject';
+            toast(String(detail));
+            refetch();
+        }
+    };
 
-  const advance = (rx: Prescription) => {
-    const ns = nextStatus[rx.status];
-    if (rx.status === 'ready') {
-      setList((prev) => prev.filter((p) => p.id !== rx.id));
-      toast(`${rx.id} dispensed to ${rx.patient}`);
-      return;
-    }
-    setList((prev) => prev.map((p) => (p.id === rx.id ? { ...p, status: ns } : p)));
-    toast(`${rx.id} → ${statusMeta[ns].label}`);
-  };
-
-  const reject = (rx: Prescription) => {
-    setList((prev) => prev.filter((p) => p.id !== rx.id));
-    toast(`${rx.id} returned to prescriber`);
-  };
-
-  const waiting = list.filter((r) => r.status !== 'ready').length;
-  const ready = list.filter((r) => r.status === 'ready').length;
-
-  return (
-    <div className="content-inner fade-up">
-      <div className="toolbar">
-        <div className="page-head" style={{ marginBottom: 0 }}>
-          <div className="eyebrow">Pharmacy</div>
-          <h1 className="page-title">{t?.sidebar?.prescriptionQueue ?? 'Prescription Queue'}</h1>
-          <p className="page-sub">Review, verify, and dispense incoming prescriptions.</p>
-        </div>
-        <div style={{ display: 'flex', gap: 9 }}>
-          <Pill tone="warn" label={`${waiting} waiting`} />
-          <Pill tone="ok" label={`${ready} ready`} />
-        </div>
-      </div>
-
-      {list.length === 0 ? (
-        <div className="card panel">
-          <div className="empty-block">
-            <span className="eb-ico"><Icons.check size={28} /></span>
-            <div>Queue is clear — all prescriptions dispensed.</div>
-          </div>
-        </div>
-      ) : (
-        <div className="roster-grid">
-          {list.map((rx) => {
-            const meta = statusMeta[rx.status];
-            return (
-              <div className={`card roster-card ${rx.status === 'filling' ? 's-progress' : ''}`} key={rx.id}>
-                <div className="rc-top">
-                  <Avatar name={rx.patient} size={44} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="lr-name">{rx.patient}</div>
-                    <div className="lr-sub">
-                      <span className="lr-mono">{rx.mrn}</span>
-                    </div>
-                  </div>
-                  <Pill tone={meta.tone} label={meta.label} />
+    return (
+        <div className="content-inner fade-up">
+            <div className="toolbar">
+                <div className="page-head" style={{ marginBottom: 0 }}>
+                    <div className="eyebrow">Pharmacy</div>
+                    <h1 className="page-title">{t?.sidebar?.prescriptionQueue ?? 'Prescription Queue'}</h1>
+                    <p className="page-sub">Review incoming prescriptions and fill them.</p>
                 </div>
+                <Pill tone="warn" label={`${list.length} waiting`} />
+            </div>
 
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    marginTop: 14,
-                    fontFamily: 'var(--mono)',
-                    fontSize: 11,
-                    color: 'var(--ink-3)',
-                    letterSpacing: '.04em',
-                  }}
-                >
-                  <span style={{ color: 'var(--primary-ink)' }}>{rx.id}</span>
-                  <span>·</span>
-                  <Icons.clock size={13} />
-                  {rx.received}
-                  {rx.priority === 'urgent' && (
-                    <span style={{ marginLeft: 'auto' }}>
-                      <Pill tone="bad" label="Urgent" />
-                    </span>
-                  )}
-                </div>
+            {loading ? (
+                <div className="card panel"><div className="empty-block"><div>Loading…</div></div></div>
+            ) : error ? (
+                <div className="card panel"><div className="empty-block" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icons.alert size={20} /> Couldn’t load prescriptions.
+                    <button className="btn btn-soft btn-sm" onClick={refetch}>Retry</button>
+                </div></div>
+            ) : list.length === 0 ? (
+                <div className="card panel"><div className="empty-block">
+                    <span className="eb-ico"><Icons.check size={28} /></span>
+                    <div>Queue is clear — no pending prescriptions.</div>
+                </div></div>
+            ) : (
+                <div className="roster-grid">
+                    {list.map((rx) => (
+                        <div className="card roster-card" key={rx.id}>
+                            <div className="rc-top">
+                                <Avatar name={rx.patientName} size={44} />
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div className="lr-name">{rx.patientName}</div>
+                                    <div className="lr-sub"><span className="lr-mono">{rx.patientId || '—'}</span></div>
+                                </div>
+                                <Pill tone="info" label="New" />
+                            </div>
 
-                <div className="row-list" style={{ marginTop: 12 }}>
-                  {rx.items.map((it, i) => (
-                    <div className="list-row" key={i} style={{ padding: '11px 4px' }}>
-                      <span className="stat-ico" style={{ width: 34, height: 34 }}>
-                        <Icons.pill size={15} />
-                      </span>
-                      <div className="lr-id">
-                        <div className="lr-name" style={{ fontSize: 13.5 }}>
-                          {it.name} {it.dose}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)', letterSpacing: '.04em' }}>
+                                <span style={{ color: 'var(--primary-ink)' }}>Rx #{rx.id}</span>
+                                {rx.createdAt && (<><span>·</span><Icons.clock size={13} />{new Date(rx.createdAt).toLocaleTimeString()}</>)}
+                            </div>
+
+                            <div className="row-list" style={{ marginTop: 12 }}>
+                                <div className="list-row" style={{ padding: '11px 4px' }}>
+                                    <span className="stat-ico" style={{ width: 34, height: 34 }}><Icons.pill size={15} /></span>
+                                    <div className="lr-id">
+                                        <div className="lr-name" style={{ fontSize: 13.5 }}>{rx.medication} {rx.dosage}</div>
+                                        <div className="lr-sub">Dispense qty {rx.quantity}{rx.instructions ? ` · ${rx.instructions}` : ''}</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="lr-sub" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--hairline)' }}>
+                                <Icons.stethoscope size={13} /> {rx.doctorName || '—'}
+                            </div>
+
+                            <div className="rc-actions">
+                                <button className="btn btn-ghost btn-sm" onClick={() => reject(rx)}><Icons.arrow size={15} /> Reject</button>
+                                <button className="btn btn-primary btn-sm" onClick={() => fill(rx)}><Icons.check size={15} /> {onFill ? 'Fill & Bill' : 'Fill'}</button>
+                            </div>
                         </div>
-                        <div className="lr-sub">Dispense qty {it.qty}</div>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
-
-                <div
-                  className="lr-sub"
-                  style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--hairline)' }}
-                >
-                  <Icons.stethoscope size={13} />
-                  {rx.prescriber}
-                </div>
-
-                <div className="rc-actions">
-                  <button className="btn btn-ghost btn-sm" onClick={() => reject(rx)}>
-                    <Icons.arrow size={15} />
-                    Return
-                  </button>
-                  <button className="btn btn-primary btn-sm" onClick={() => advance(rx)}>
-                    <Icons.check size={15} />
-                    {advanceLabel[rx.status]}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+            )}
         </div>
-      )}
-    </div>
-  );
+    );
 };
 
 export default PrescriptionQueue;

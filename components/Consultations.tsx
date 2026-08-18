@@ -1,114 +1,129 @@
-import React, { useMemo, useState } from 'react';
-import { mockConsultations } from '../data/mockData';
-import { ConsultationStatus, View } from '../types';
-import { ConsultationCard } from './ConsultationCard';
+import React, { useEffect, useState } from 'react';
+import { View } from '../types';
 import { Icons } from './ui/Icons';
-import { useToast } from './ui/primitives';
+import { listAppointments, listConsultations, AppointmentDto, ConsultationDto } from '../services/api';
+import { LEVEL_COLOR, UrgencyLevel } from '../services/triage';
 import './styles/roles.css';
 
-type FilterType = 'All' | ConsultationStatus;
+interface ConsultationsProps {
+    t?: any;
+    setActiveView?: (view: View) => void;
+    onJoinCall?: (channelName: string, peerName: string) => void;
+}
 
-export const Consultations: React.FC<{ t?: any; setActiveView?: (view: View) => void }> = ({ t, setActiveView }) => {
-  const tt = t?.consultationsPage ?? {};
-  const toast = useToast();
-  const [activeFilter, setActiveFilter] = useState<FilterType>('All');
+const apptTime = (a: AppointmentDto): string => {
+    if (a.kind === 'instant_video' || !a.slot) return 'Instant';
+    try {
+        return new Date(a.slot.startsAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch {
+        return 'Scheduled';
+    }
+};
 
-  const filters: { label: string; value: FilterType }[] = [
-    { label: tt.filterAll ?? 'All', value: 'All' },
-    { label: tt.filterInProgress ?? 'In Progress', value: ConsultationStatus.InProgress },
-    { label: tt.filterPlanned ?? 'Planned', value: ConsultationStatus.Planned },
-    { label: tt.filterCompleted ?? 'Completed', value: ConsultationStatus.Completed },
-  ];
+const canJoin = (a: AppointmentDto): boolean => {
+    if (a.status !== 'booked') return false;
+    if (a.kind === 'instant_video') return true;
+    if (!a.slot) return false;
+    const now = Date.now();
+    return now >= new Date(a.slot.startsAt).getTime() - 10 * 60 * 1000 && now <= new Date(a.slot.endsAt).getTime();
+};
 
-  const counts = useMemo(
-    () => ({
-      [ConsultationStatus.InProgress]: mockConsultations.filter((c) => c.status === ConsultationStatus.InProgress).length,
-      [ConsultationStatus.Planned]: mockConsultations.filter((c) => c.status === ConsultationStatus.Planned).length,
-      [ConsultationStatus.Completed]: mockConsultations.filter((c) => c.status === ConsultationStatus.Completed).length,
-    }),
-    []
-  );
+export const Consultations: React.FC<ConsultationsProps> = ({ t, onJoinCall }) => {
+    const tt = t?.consultationsPage ?? {};
+    const [appts, setAppts] = useState<AppointmentDto[]>([]);
+    const [legacy, setLegacy] = useState<ConsultationDto[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
+    const [showLegacy, setShowLegacy] = useState(false);
 
-  const filtered = mockConsultations.filter((c) => activeFilter === 'All' || c.status === activeFilter);
+    useEffect(() => {
+        const ctrl = new AbortController();
+        setLoading(true);
+        setError(false);
+        Promise.allSettled([listAppointments(), listConsultations()]).then(([a, c]) => {
+            if (ctrl.signal.aborted) return;
+            if (a.status === 'fulfilled') setAppts(a.value.results ?? []);
+            else setError(true);
+            if (c.status === 'fulfilled') setLegacy(c.value.results ?? []);
+            setLoading(false);
+        });
+        return () => ctrl.abort();
+    }, [reloadKey]);
 
-  // grouped sections, ordered by clinical urgency
-  const order: ConsultationStatus[] = [
-    ConsultationStatus.InProgress,
-    ConsultationStatus.Planned,
-    ConsultationStatus.Completed,
-  ];
-  const groupTitle: Record<ConsultationStatus, string> = {
-    [ConsultationStatus.InProgress]: tt.filterInProgress ?? 'In Progress',
-    [ConsultationStatus.Planned]: tt.filterPlanned ?? 'Planned',
-    [ConsultationStatus.Completed]: tt.filterCompleted ?? 'Completed',
-  };
-
-  const groups = order
-    .map((status) => ({ status, items: filtered.filter((c) => c.status === status) }))
-    .filter((g) => g.items.length > 0);
-
-  return (
-    <div className="content-inner fade-up">
-      <div className="toolbar">
-        <div className="page-head" style={{ marginBottom: 0 }}>
-          <div className="eyebrow">Clinical</div>
-          <h1 className="page-title">{tt.title ?? 'Consultations'}</h1>
-          <p className="page-sub">{tt.subtitle ?? 'View and manage patient consultations.'}</p>
-        </div>
-        <button className="btn btn-primary" onClick={() => toast(tt.newConsultation ?? 'New consultation')}>
-          <Icons.calendar size={16} />
-          {tt.newConsultation ?? 'New Consultation'}
-        </button>
-      </div>
-
-      <div className="filters">
-        {filters.map((f) => {
-          const n = f.value === 'All' ? mockConsultations.length : counts[f.value as ConsultationStatus];
-          return (
-            <button
-              key={f.value}
-              className={`chip ${activeFilter === f.value ? 'active' : ''}`}
-              onClick={() => setActiveFilter(f.value)}
-            >
-              {f.label} · {n}
-            </button>
-          );
-        })}
-      </div>
-
-      {groups.length === 0 ? (
-        <div className="card panel">
-          <div className="empty-block">
-            <span className="eb-ico"><Icons.stethoscope size={28} /></span>
-            <div>No consultations match this filter.</div>
-          </div>
-        </div>
-      ) : (
-        groups.map((g) => (
-          <div className="res-group" key={g.status}>
-            <div className="section-head">
-              <h3>{groupTitle[g.status]}</h3>
-              <span className="count">{g.items.length}</span>
+    return (
+        <div className="content-inner fade-up">
+            <div className="page-head">
+                <div className="eyebrow">Clinical</div>
+                <h1 className="page-title">{tt.title ?? 'Consultations'}</h1>
+                <p className="page-sub">{tt.subtitle ?? 'Your appointments and visit history.'}</p>
             </div>
-            <div className="cons-grid">
-              {g.items.map((c) => (
-                <ConsultationCard
-                  key={c.id}
-                  consultation={c}
-                  t={t}
-                  onOpen={() =>
-                    c.status === ConsultationStatus.InProgress
-                      ? setActiveView && setActiveView(View.VideoCall)
-                      : toast(`Opening ${c.title}`)
-                  }
-                />
-              ))}
+
+            <div className="res-group">
+                <div className="section-head"><h3>Appointments</h3><span className="count">{appts.length}</span></div>
+                {loading ? (
+                    <div className="card panel"><div className="empty-block"><div>Loading…</div></div></div>
+                ) : error ? (
+                    <div className="card panel"><div className="empty-block" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center' }}>
+                        <Icons.alert size={20} /> Couldn’t load appointments.
+                        <button className="btn btn-soft btn-sm" onClick={() => setReloadKey((k) => k + 1)}>Retry</button>
+                    </div></div>
+                ) : appts.length ? (
+                    <div className="card panel" style={{ paddingTop: 8, paddingBottom: 8 }}>
+                        <div className="row-list">
+                            {appts.map((a) => (
+                                <div className="list-row" key={a.id} style={{ alignItems: 'flex-start' }}>
+                                    <span className="stat-ico info" style={{ width: 38, height: 38 }}><Icons.stethoscope size={16} /></span>
+                                    <div className="lr-id" style={{ flex: 1 }}>
+                                        <div className="lr-name">{a.patientName || a.doctor?.name || 'Consultation'}</div>
+                                        <div className="lr-sub">{apptTime(a)} · {a.status}</div>
+                                        {a.triageSummary && (
+                                            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
+                                                <span style={{ background: LEVEL_COLOR[a.triageSummary.level as UrgencyLevel] ?? '#64748b', color: '#fff', borderRadius: 6, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>{a.triageSummary.level}</span>
+                                                <span style={{ fontSize: 12, opacity: 0.75 }}>{a.triageSummary.rationale}</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                    {canJoin(a) && (
+                                        <button className="btn btn-primary btn-sm" onClick={() => onJoinCall?.(a.channelName, a.patientName || 'Patient')}>
+                                            <Icons.video size={15} /> Join
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="card panel"><div className="empty-block"><span className="eb-ico"><Icons.stethoscope size={28} /></span><div>No appointments yet.</div></div></div>
+                )}
             </div>
-          </div>
-        ))
-      )}
-    </div>
-  );
+
+            {legacy.length > 0 && (
+                <div className="res-group">
+                    <div className="section-head" style={{ cursor: 'pointer' }} onClick={() => setShowLegacy((v) => !v)}>
+                        <h3>Visit history (legacy records)</h3>
+                        <span className="count">{legacy.length}</span>
+                        <Icons.chevron size={16} />
+                    </div>
+                    {showLegacy && (
+                        <div className="card panel" style={{ paddingTop: 8, paddingBottom: 8 }}>
+                            <div className="row-list">
+                                {legacy.map((c) => (
+                                    <div className="list-row" key={c.id}>
+                                        <span className="stat-ico" style={{ width: 38, height: 38 }}><Icons.calendar size={16} /></span>
+                                        <div className="lr-id">
+                                            <div className="lr-name">{c.title}</div>
+                                            <div className="lr-sub">{c.patientName} · {c.date} · {c.status}</div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
 };
 
 export default Consultations;

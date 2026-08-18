@@ -25,7 +25,7 @@ from .serializers import (
     TokenRequestSerializer,
     TokenResponseSerializer,
 )
-from .services import build_rtc_token
+from .services import AgoraNotConfigured, build_rtc_token, rtc_uid_for, user_may_join
 
 
 @extend_schema(tags=["video"])
@@ -102,8 +102,11 @@ class CallInviteViewSet(
 class AgoraTokenView(APIView):
     """Issue an Agora RTC join payload for a channel.
 
-    NOTE: token signing is a STUB (see video/services.py). The endpoint and
-    response shape are final; only the actual signature is TODO(user).
+    The caller must be a participant in the consult that owns the channel, and
+    the uid is derived server-side — the client cannot choose which identity it
+    is granted, and cannot request a token for a consult it is not part of.
+
+    403 = not a participant. 503 = AGORA_APP_ID unset on this server.
     """
 
     permission_classes = [permissions.IsAuthenticated]
@@ -111,8 +114,24 @@ class AgoraTokenView(APIView):
     def post(self, request):
         serializer = TokenRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        payload = build_rtc_token(
-            channel_name=serializer.validated_data["channel_name"],
-            uid=serializer.validated_data.get("uid", 0),
-        )
+        channel_name = serializer.validated_data["channel_name"]
+
+        if not user_may_join(request.user, channel_name):
+            # Same response whether the channel does not exist or belongs to
+            # someone else — probing must not distinguish the two.
+            return Response(
+                {"detail": "You are not a participant in this call."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        try:
+            payload = build_rtc_token(
+                channel_name=channel_name,
+                uid=rtc_uid_for(request.user),
+            )
+        except AgoraNotConfigured as exc:
+            return Response(
+                {"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+
         return Response(payload, status=status.HTTP_200_OK)

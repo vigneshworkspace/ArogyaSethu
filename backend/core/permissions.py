@@ -62,3 +62,9 @@ class IsAdminRole(BasePermission):
             and request.user.is_authenticated
             and request.user.role == "admin"
         )
+
+
+class IsAdmin(IsAdminRole):
+    """Contract name for the admin-portal (job-6 Task 7). Identical to
+    ``IsAdminRole``: only ``accounts.User.role == 'admin'`` passes."""
+    pass

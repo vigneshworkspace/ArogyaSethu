@@ -34,8 +34,10 @@ class CreateCallInviteSerializer(serializers.Serializer):
 
 
 class TokenRequestSerializer(serializers.Serializer):
+    # `uid` is deliberately NOT accepted: it is derived from the authenticated
+    # user (services.rtc_uid_for) so nobody can mint a token for another
+    # participant's identity. The response carries the uid to join with.
     channel_name = serializers.CharField()
-    uid = serializers.IntegerField(required=False, default=0)
 
 
 class TokenResponseSerializer(serializers.Serializer):

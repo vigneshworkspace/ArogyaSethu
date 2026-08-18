@@ -1,205 +1,343 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+// Doctor Today — Frosted Care (design.md).
+//
+// The ONE oversized element is the 40px <Greeting> carrying the doctor's name
+// (§1 rule 2), so nothing else on this screen is scaled up. Glass is earned by
+// exactly one block: the next appointment (§1 rule 1). The rest of the roster is
+// bare on the canvas, separated by hairlines — never a card per row (§8).
+//
+// Off duty is a <SafetyNote> (4px alert bar), never an amber banner, and triage
+// levels are <Chip>s rather than coloured panels.
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
-import { doctorToday } from '../../src/data/provider-mock-screens';
+import { useFocusEffect, useRouter } from 'expo-router';
+import Svg, { Path, Rect } from 'react-native-svg';
+
+import { useAppointmentsApi } from '@/api/appointments';
+import { formatLocal, isWithinJoinWindow } from '@/api/time';
+import type { AppointmentDto } from '@/api/types';
+import { useMe } from '@/api/useMe';
+import { OfflineBanner } from '@/components/OfflineBanner';
+import { DoctorTabBar } from '@/components/DoctorTabBar';
+import {
+  Avatar,
+  CardTitle,
+  Chip,
+  FrostedCanvas,
+  Glass,
+  Greeting,
+  Hairline,
+  InkButton,
+  Meta,
+  SafetyNote,
+  SectionLabel,
+  type ChipTone,
+} from '@/components/frosted';
+import { colors, sizes, space, type } from '@/theme/tokens';
+
+function apptDate(a: AppointmentDto): Date {
+  return new Date(a.slot ? a.slot.startsAt : a.createdAt);
+}
+
+function isToday(d: Date): boolean {
+  const now = new Date();
+  return d.toDateString() === now.toDateString();
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0]?.[0] ?? '';
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+  return (first + last).toUpperCase() || '?';
+}
+
+function greetingFor(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+// Urgency never becomes a red or amber panel (§8). RED and YELLOW both read as
+// `warn`; the level text itself keeps the distinction.
+function toneFor(level: string): ChipTone {
+  if (level === 'GREEN') return 'ok';
+  if (level === 'RED' || level === 'YELLOW') return 'warn';
+  return 'mute';
+}
+
+const VideoIcon = ({ color = '#fff' }: { color?: string }) => (
+  <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Rect x={2} y={6} width={13} height={12} rx={3} />
+    <Path d="m15 11 6-3.5v9L15 13" />
+  </Svg>
+);
+
+const whenLabel = (a: AppointmentDto): string =>
+  a.kind === 'instant_video' ? 'Instant video' : a.slot ? formatLocal(a.slot.startsAt) : '—';
 
 export default function DoctorTodayScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { listAppointments } = useAppointmentsApi();
+  const { me } = useMe();
+
+  const [appts, setAppts] = useState<AppointmentDto[] | null>(null);
+  const [loading, setLoading] = useState(true);
   const [onDuty, setOnDuty] = useState(true);
+  const [, setTick] = useState(0);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await listAppointments();
+      setAppts(data.results);
+    } catch {
+      setAppts([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [listAppointments]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      // Poll so instant_video bookings surface without push infra (§6 Q6).
+      const id = setInterval(() => {
+        void load();
+        setTick((t) => t + 1);
+      }, 30_000);
+      return () => clearInterval(id);
+    }, [load]),
+  );
+
+  const booked = (appts ?? []).filter((a) => a.status === 'booked');
+  const today = booked.filter((a) => isToday(apptDate(a)));
+  const later = booked.filter((a) => !isToday(apptDate(a)));
+
+  // The first of today's appointments is the screen's one primary object and is
+  // the only thing that earns glass; the remainder stay bare on the canvas.
+  const next = today[0];
+  const restToday = today.slice(1);
+
+  const openDetail = (a: AppointmentDto) =>
+    router.push({ pathname: '/(doctor)/appointment/[id]', params: { id: String(a.id) } });
+  const openCall = (a: AppointmentDto) =>
+    router.push({
+      pathname: '/call/[channel]',
+      params: {
+        channel: a.channelName,
+        peerName: a.patientName,
+        peerSubtitle: 'Patient · Video consult',
+      },
+    });
+
+  const renderRow = (a: AppointmentDto) => {
+    const level = a.triageSummary?.level ?? 'No triage';
+    const joinable = isWithinJoinWindow(a);
+    return (
+      <View key={a.id}>
+        <Pressable
+          style={styles.row}
+          onPress={() => openDetail(a)}
+          accessibilityRole="button"
+          accessibilityLabel={`Open appointment for ${a.patientName}`}>
+          <Avatar initials={initialsOf(a.patientName)} size={42} />
+          <View style={styles.rowInfo}>
+            <CardTitle small numberOfLines={1}>
+              {a.patientName}
+            </CardTitle>
+            <Meta numberOfLines={1} style={styles.rowMeta}>
+              {whenLabel(a)}
+              {a.triageSummary?.rationale ? ` · ${a.triageSummary.rationale}` : ''}
+            </Meta>
+          </View>
+          <View style={styles.rowRight}>
+            <Chip tone={toneFor(level)}>{level}</Chip>
+            {a.kind === 'instant_video' ? <Chip tone="mute">Video</Chip> : null}
+          </View>
+        </Pressable>
+        {joinable ? (
+          <InkButton
+            label="Join video"
+            icon={<VideoIcon />}
+            onPress={() => openCall(a)}
+            accessibilityLabel={`Join video call with ${a.patientName}`}
+            style={styles.rowJoin}
+          />
+        ) : null}
+        <Hairline soft style={styles.rowRule} />
+      </View>
+    );
+  };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <FrostedCanvas style={{ paddingTop: insets.top }}>
+      <OfflineBanner />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.dateCaption}>Tuesday, 12 March</Text>
-          <Text style={styles.doctorName}>Dr. Bennett</Text>
-        </View>
-        <LinearGradient colors={['#2C57C4', '#093095']} start={{x:0, y:0}} end={{x:0.3, y:1}} style={styles.avatarBadge}>
-          <Text style={styles.avatarText}>AB</Text>
-        </LinearGradient>
-      </View>
-
-      {/* Duty Toggle Card */}
-      <View style={styles.dutyCard}>
-        <View style={[styles.dutyIconBadge, { backgroundColor: onDuty ? '#E6F4EA' : '#EEF1FB' }]}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" stroke={onDuty ? '#1E7B3C' : '#8A8FA3'}>
-            <Circle cx={12} cy={12} r={9}/>
-            <Path d="M12 7v5l3 2"/>
-          </Svg>
-        </View>
-        <View style={styles.dutyInfo}>
-          <Text style={styles.dutyTitle}>{onDuty ? 'On Duty' : 'Off Duty'}</Text>
-          <Text style={styles.dutySubtitle}>{onDuty ? 'Accepting new appointments' : 'Not accepting new appointments'}</Text>
-        </View>
-        <Pressable style={[styles.toggleTrack, { backgroundColor: onDuty ? '#1E7B3C' : '#C7CEDE' }]} onPress={() => setOnDuty(v => !v)}>
-          <View style={[styles.toggleKnob, { transform: [{ translateX: onDuty ? 22 : 0 }] }]} />
-        </Pressable>
-      </View>
-
-      {/* Offline Warning */}
-      {!onDuty && (
-        <View style={styles.warningBanner}>
-          <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#C77700" strokeWidth={1.9} strokeLinecap="round">
-            <Circle cx={12} cy={12} r={9}/>
-            <Path d="M12 8v4M12 16h.01"/>
-          </Svg>
-          <Text style={styles.warningText}>You&apos;re off duty — new bookings are paused.</Text>
-        </View>
-      )}
-
-      {/* Appointments Header */}
-      <View style={styles.appointmentsHeader}>
-        <View style={styles.appointmentsTitleRow}>
-          <Text style={styles.appointmentsTitle}>Today&apos;s Appointments</Text>
-          <View style={styles.liveIndicator}>
-            <View style={styles.liveDot} />
-            <Text style={styles.liveText}>Live</Text>
+      {loading ? (
+        <ActivityIndicator style={styles.spinner} size="large" color={colors.ink} />
+      ) : (
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: insets.bottom + sizes.tabBarHeight + 48 },
+          ]}
+          showsVerticalScrollIndicator={false}>
+          {/* ── the ONE oversized element ──────────────────────────── */}
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              <SectionLabel>{greetingFor(new Date().getHours())}</SectionLabel>
+              <Greeting>{me?.name ?? 'Doctor'}</Greeting>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open profile"
+              style={styles.avatarHit}
+              onPress={() => router.push('/(doctor)/profile')}>
+              <Avatar initials={me?.initials ?? 'DR'} size={44} />
+            </Pressable>
           </View>
-        </View>
-        <Text style={styles.appointmentsCaption}>
-          8 scheduled today · <Text style={styles.urgentText}>1 needs urgent review</Text>
-        </Text>
-      </View>
 
-      {/* Appointments List */}
-      <ScrollView style={styles.list} contentContainerStyle={styles.listInner} showsVerticalScrollIndicator={false}>
-        {doctorToday.map((a: any, i: number) => (
-          <View key={i} style={styles.appointmentCard}>
+          {/* ── on duty: a hairline row, not a tinted card ─────────── */}
+          <Hairline />
+          <View style={styles.dutyRow}>
+            <View style={styles.dutyText}>
+              <Text style={styles.dutyTitle}>{onDuty ? 'On duty' : 'Off duty'}</Text>
+              <Meta style={styles.dutySub}>
+                {onDuty ? 'Accepting patients today' : 'Not accepting new patients'}
+              </Meta>
+            </View>
+            <Switch
+              value={onDuty}
+              onValueChange={setOnDuty}
+              trackColor={{ true: colors.ink, false: 'rgba(29,26,40,0.14)' }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="Toggle on-duty status"
+            />
+          </View>
+          <Hairline />
 
-            <View style={styles.cardHeader}>
-              <Text style={styles.timeText}>{a.time}</Text>
-              <View style={styles.tagsRow}>
-                {a.video && (
-                  <View style={styles.videoTag}>
-                    <Svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                      <Rect x={2} y={6} width={13} height={12} rx={2}/>
-                      <Path d="m15 10 6-3v10l-6-3z"/>
-                    </Svg>
-                    <Text style={styles.videoTagText}>Video</Text>
-                  </View>
-                )}
-                <View style={[styles.levelTag, { backgroundColor: a.chipbg }]}>
-                  <Text style={[styles.levelTagText, { color: a.chipfg }]}>{a.level}</Text>
+          {!onDuty ? (
+            <SafetyNote style={styles.dutyNote}>
+              You are off duty — patients can&apos;t book or reach you.
+            </SafetyNote>
+          ) : null}
+
+          {/* ── the one primary object, on glass ───────────────────── */}
+          {next ? (
+            <Glass level="heavy" padding={space.glass} style={styles.apptCard}>
+              <View style={styles.apptHead}>
+                <SectionLabel style={styles.tightLabel}>Next</SectionLabel>
+                <View style={styles.rowRight}>
+                  {next.kind === 'instant_video' ? <Chip tone="mute">Video</Chip> : null}
+                  <Chip tone={toneFor(next.triageSummary?.level ?? 'No triage')}>
+                    {next.triageSummary?.level ?? 'No triage'}
+                  </Chip>
                 </View>
               </View>
-            </View>
+              <Pressable
+                onPress={() => openDetail(next)}
+                accessibilityRole="button"
+                accessibilityLabel={`Open appointment for ${next.patientName}`}>
+                <View style={styles.apptRow}>
+                  <Avatar initials={initialsOf(next.patientName)} size={46} />
+                  <View style={styles.apptInfo}>
+                    <CardTitle numberOfLines={1}>{next.patientName}</CardTitle>
+                    <Meta style={styles.apptMeta}>{whenLabel(next)}</Meta>
+                  </View>
+                </View>
+                <Meta style={styles.apptRationale} numberOfLines={2}>
+                  {next.triageSummary?.rationale ?? 'No triage summary'}
+                </Meta>
+              </Pressable>
+              {isWithinJoinWindow(next) ? (
+                <InkButton
+                  label="Join video"
+                  icon={<VideoIcon />}
+                  onPress={() => openCall(next)}
+                  accessibilityLabel={`Join video call with ${next.patientName}`}
+                />
+              ) : null}
+            </Glass>
+          ) : null}
 
-            <View style={styles.cardBody}>
-              <View style={styles.patientAvatar}>
-                <Text style={styles.patientInitials}>{a.initials}</Text>
-              </View>
-              <View style={styles.patientInfo}>
-                <Text style={styles.patientName}>{a.patient}</Text>
-                <Text style={styles.rationale} numberOfLines={1}>{a.rationale}</Text>
-              </View>
-              {a.inWindow && (
-                <Pressable style={styles.joinButton} onPress={() => router.push('/(doctor)/appointment/1')}>
-                  <Text style={styles.joinButtonText}>Join</Text>
-                </Pressable>
-              )}
-            </View>
-
+          {/* ── roster: bare on the canvas, hairline rows ──────────── */}
+          <View style={styles.sectionHead}>
+            <SectionLabel style={styles.tightLabel}>Today&apos;s appointments</SectionLabel>
+            <Chip tone="ok">Live</Chip>
           </View>
-        ))}
 
-        <View style={styles.laterRow}>
-          <Text style={styles.laterTitle}>Later this week</Text>
-          <View style={styles.laterAction}>
-            <Text style={styles.laterCount}>14 more</Text>
-            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#8A8FA3" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="m6 9 6 6 6-6"/>
-            </Svg>
-          </View>
-        </View>
+          {today.length === 0 ? <Meta>No appointments today.</Meta> : null}
+          {restToday.map(renderRow)}
 
-      </ScrollView>
+          {later.length > 0 ? (
+            <>
+              <SectionLabel style={styles.laterLabel}>Later this week</SectionLabel>
+              {later.map(renderRow)}
+            </>
+          ) : null}
+        </ScrollView>
+      )}
 
-      {/* Bottom Nav */}
-      <View style={[styles.bottomNav, { bottom: Math.max(22, insets.bottom) }]}>
-        <View style={styles.navActiveItem}>
-          <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.9} strokeLinecap="round">
-            <Rect x={3} y={4} width={18} height={18} rx={3}/>
-            <Path d="M3 9h18M8 2v4M16 2v4"/>
-          </Svg>
-          <Text style={styles.navActiveText}>Today</Text>
-        </View>
-        <Pressable style={styles.navItem} onPress={() => {}}>
-           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
-             <Circle cx={9} cy={8} r={3.5}/>
-             <Path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M17 4.5a3.5 3.5 0 0 1 0 7"/>
-           </Svg>
-        </Pressable>
-        <Pressable style={styles.navItem} onPress={() => {}}>
-           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-             <Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-           </Svg>
-        </Pressable>
-        <Pressable style={styles.navItem} onPress={() => {}}>
-           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
-             <Circle cx={12} cy={8} r={4}/>
-             <Path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>
-           </Svg>
-        </Pressable>
-      </View>
-
-    </View>
+      <DoctorTabBar />
+    </FrostedCanvas>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F1F3FC' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingVertical: 12 },
-  dateCaption: { fontSize: 13, color: '#8A8FA3', marginBottom: 3 },
-  doctorName: { fontFamily: 'LeagueSpartan_800ExtraBold', fontSize: 21, color: '#051B54' },
-  avatarBadge: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: 'LeagueSpartan_800ExtraBold', fontSize: 16, color: '#fff' },
-  dutyCard: { marginHorizontal: 24, marginBottom: 14, backgroundColor: '#fff', borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 13, shadowColor: '#051B54', shadowOpacity: 0.1, shadowOffset: { width: 0, height: 12 }, shadowRadius: 28, elevation: 4 },
-  dutyIconBadge: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  dutyInfo: { flex: 1 },
-  dutyTitle: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 15, color: '#051B54' },
-  dutySubtitle: { fontSize: 11.5, color: '#8A8FA3' },
-  toggleTrack: { width: 52, height: 30, borderRadius: 15, padding: 3, justifyContent: 'center' },
-  toggleKnob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.25, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6, elevation: 2 },
-  warningBanner: { marginHorizontal: 24, marginBottom: 12, backgroundColor: '#FFF7E6', borderWidth: 1, borderColor: '#F5E3B8', borderRadius: 14, paddingVertical: 11, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  warningText: { fontSize: 12, color: '#8A6A10', fontWeight: '500' },
-  appointmentsHeader: { paddingHorizontal: 24, paddingBottom: 12 },
-  appointmentsTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  appointmentsTitle: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 17, color: '#051B54' },
-  liveIndicator: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  liveDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#1E7B3C' },
-  liveText: { fontSize: 12, color: '#1E7B3C' },
-  appointmentsCaption: { marginTop: 7, fontSize: 12.5, color: '#8A8FA3' },
-  urgentText: { color: '#E5484D', fontWeight: '600' },
-  list: { flex: 1 },
-  listInner: { paddingHorizontal: 24, paddingBottom: 110, gap: 12 },
-  appointmentCard: { backgroundColor: '#fff', borderRadius: 18, padding: 16, shadowColor: '#051B54', shadowOpacity: 0.08, shadowOffset: { width: 0, height: 14 }, shadowRadius: 30, elevation: 4 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
-  timeText: { fontSize: 12.5, fontWeight: '600', color: '#093095' },
-  tagsRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  videoTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#E7F0FF', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 },
-  videoTagText: { color: '#093095', fontSize: 10.5, fontWeight: '600' },
-  levelTag: { paddingVertical: 3, paddingHorizontal: 9, borderRadius: 7 },
-  levelTagText: { fontSize: 10.5, fontWeight: '700' },
-  cardBody: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  patientAvatar: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#EEF1FB', alignItems: 'center', justifyContent: 'center' },
-  patientInitials: { fontFamily: 'LeagueSpartan_800ExtraBold', fontSize: 15, color: '#093095' },
-  patientInfo: { flex: 1 },
-  patientName: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 15, color: '#051B54', marginBottom: 2 },
-  rationale: { fontSize: 11.5, color: '#8A8FA3' },
-  joinButton: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 11, backgroundColor: '#093095' },
-  joinButtonText: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  laterRow: { marginTop: 4, backgroundColor: '#EEF1FB', borderRadius: 16, paddingVertical: 15, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  laterTitle: { fontSize: 13, fontWeight: '600', color: '#051B54' },
-  laterAction: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  laterCount: { fontSize: 12, color: '#8A8FA3' },
-  bottomNav: { position: 'absolute', left: '50%', transform: [{ translateX: -125 }], width: 250, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 24, paddingVertical: 9, paddingHorizontal: 12, shadowColor: '#051B54', shadowOpacity: 0.12, shadowOffset: { width: 0, height: 20 }, shadowRadius: 40, elevation: 10 },
-  navActiveItem: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#093095', paddingVertical: 11, paddingHorizontal: 18, borderRadius: 16 },
-  navActiveText: { color: '#fff', fontWeight: '600', fontSize: 14 },
-  navItem: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#EEF1FB', alignItems: 'center', justifyContent: 'center', color: '#8A8FA3' },
+  scroll: { paddingHorizontal: sizes.screenHPad, paddingTop: 20 },
+  spinner: { marginTop: 40 },
+
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 16,
+    marginBottom: 26,
+  },
+  headerText: { flex: 1, minWidth: 0 },
+  avatarHit: { width: sizes.hit, height: sizes.hit, alignItems: 'center', justifyContent: 'center' },
+
+  dutyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 14,
+    paddingVertical: 15,
+    minHeight: sizes.hit,
+  },
+  dutyText: { flex: 1, minWidth: 0 },
+  dutyTitle: { ...type.bodyMedText },
+  dutySub: { marginTop: 3 },
+  dutyNote: { marginTop: space.label },
+
+  apptCard: { marginTop: space.section, marginBottom: space.section },
+  apptHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 15,
+  },
+  tightLabel: { marginBottom: 0 },
+  apptRow: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  apptInfo: { flex: 1, minWidth: 0 },
+  apptMeta: { marginTop: 5 },
+  apptRationale: { marginTop: 14, marginBottom: 18, lineHeight: 19 },
+
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: space.label,
+  },
+
+  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 15, minHeight: sizes.hit },
+  rowInfo: { flex: 1, minWidth: 0 },
+  rowMeta: { marginTop: 4 },
+  rowRight: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  rowJoin: { alignSelf: 'flex-start', marginBottom: 15 },
+  rowRule: { marginBottom: 0 },
+
+  laterLabel: { marginTop: space.major, marginBottom: space.label },
 });

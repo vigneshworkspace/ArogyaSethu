@@ -1,10 +1,12 @@
+// A label + hint pair — FROSTED CARE.
+//
+// 15px body over 13px meta on a hairline row. Separation comes from the hairline
+// and space, never from a filled "code snippet" box.
 import type { ReactNode } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
-
-import { Spacing } from '@/constants/theme';
+import { space } from '@/theme/tokens';
+import { BodyText, Hairline, Meta } from '@/components/frosted';
 
 type HintRowProps = {
   title?: string;
@@ -13,23 +15,16 @@ type HintRowProps = {
 
 export function HintRow({ title = 'Try editing', hint = 'app/index.tsx' }: HintRowProps) {
   return (
-    <View style={styles.stepRow}>
-      <ThemedText type="small">{title}</ThemedText>
-      <ThemedView type="backgroundSelected" style={styles.codeSnippet}>
-        <ThemedText themeColor="textSecondary">{hint}</ThemedText>
-      </ThemedView>
+    <View>
+      <View style={styles.stepRow}>
+        <BodyText>{title}</BodyText>
+        <Meta>{hint}</Meta>
+      </View>
+      <Hairline soft />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stepRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  codeSnippet: {
-    borderRadius: Spacing.two,
-    paddingVertical: Spacing.half,
-    paddingHorizontal: Spacing.two,
-  },
+  stepRow: { gap: 4, paddingBottom: space.row },
 });

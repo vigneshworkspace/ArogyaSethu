@@ -1,24 +1,45 @@
-"""Pharmacy ViewSets.
+"""Pharmacy ViewSets: inventory, prescription queue, and point-of-sale billing.
 
 RBAC: inventory + prescription queue are managed by pharmacy accounts.
 Doctors may read inventory and create prescriptions (write to the queue);
-patients have no access. Reads of inventory are allowed for doctor + pharmacy.
+patients have no access. Sales are pharmacy-only and scoped to the caller's
+own pharmacy.
 """
+from datetime import date as date_cls
+from decimal import Decimal
+
+from django.db.models import ProtectedError, Sum
+from django.db.models import F
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
-from rest_framework import filters, permissions, viewsets
+from rest_framework import filters, mixins, permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from core.permissions import IsDoctorOrPharmacy, IsPharmacy
 
-from .models import InventoryItem, Prescription, PrescriptionStatus
-from .serializers import InventoryItemSerializer, PrescriptionSerializer
+from .models import InventoryItem, Pharmacy, Prescription, PrescriptionStatus, Sale
+from .serializers import (
+    InventoryItemSerializer,
+    PrescriptionSerializer,
+    SaleCreateSerializer,
+    SaleSerializer,
+)
+from .services import SaleValidationError, create_sale
+
+
+def _own_pharmacy(request) -> Pharmacy:
+    """The Pharmacy linked to the caller. 403 if none is linked."""
+    pharmacy = Pharmacy.objects.filter(user=request.user).first()
+    if pharmacy is None:
+        raise PermissionDenied("no pharmacy linked to this account")
+    return pharmacy
 
 
 @extend_schema(tags=["pharmacy"])
 class InventoryItemViewSet(viewsets.ModelViewSet):
-    queryset = InventoryItem.objects.all()
     serializer_class = InventoryItemSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ["category", "brand"]
@@ -31,13 +52,32 @@ class InventoryItemViewSet(viewsets.ModelViewSet):
             return [IsDoctorOrPharmacy()]
         return [IsPharmacy()]
 
+    def get_queryset(self):
+        qs = InventoryItem.objects.all()
+        # Pharmacy role sees only its own inventory (§11.2). Doctor keeps the
+        # cross-pharmacy read (stock checks across pharmacies, §11.2).
+        if getattr(self.request.user, "role", None) == "pharmacy":
+            qs = qs.filter(pharmacy=_own_pharmacy(self.request))
+        # POS typeahead: ?in_stock=1 hides zero-quantity items (not camelized).
+        if self.request.query_params.get("in_stock") == "1":
+            qs = qs.filter(quantity__gt=0)
+        return qs
+
+    def destroy(self, request, *args, **kwargs):
+        # A billed item is PROTECT-referenced by SaleItem — turn the DB guard
+        # into a clean 409 instead of a 500 (§23.5).
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "item has recorded sales and cannot be deleted"},
+                status=status.HTTP_409_CONFLICT,
+            )
+
     @extend_schema(responses=InventoryItemSerializer(many=True))
     @action(detail=False, methods=["get"], url_path="low-stock")
     def low_stock(self, request):
         """Items at or below their reorder threshold."""
-        # Compare quantity to the per-row threshold using an F() expression.
-        from django.db.models import F
-
         items = self.get_queryset().filter(quantity__lte=F("low_stock_threshold"))
         page = self.paginate_queryset(items)
         if page is not None:
@@ -78,3 +118,62 @@ class PrescriptionViewSet(viewsets.ModelViewSet):
         prescription.filled_by = request.user
         prescription.save(update_fields=["status", "filled_by"])
         return Response(self.get_serializer(prescription).data)
+
+
+@extend_schema(tags=["pharmacy"])
+class SaleViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Point-of-sale bills. Immutable by design — no update/delete (§23.2).
+
+    All actions are pharmacy-only and scoped to the caller's own pharmacy, so a
+    cross-pharmacy ``GET /api/sales/{id}/`` is a 404 (never leaks a bill).
+    """
+
+    permission_classes = [IsPharmacy]
+    serializer_class = SaleSerializer
+
+    def get_queryset(self):
+        qs = (
+            Sale.objects.filter(pharmacy=_own_pharmacy(self.request))
+            .prefetch_related("items")
+            .order_by("-created_at")
+        )
+        d = self.request.query_params.get("date")
+        if d == "today":
+            qs = qs.filter(created_at__date=timezone.localdate())
+        elif d:
+            try:
+                parsed = date_cls.fromisoformat(d)
+            except ValueError:
+                raise ValidationError({"detail": "invalid date format; use YYYY-MM-DD"})
+            qs = qs.filter(created_at__date=parsed)
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        serializer = SaleCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            sale = create_sale(
+                user=request.user,
+                pharmacy=_own_pharmacy(request),
+                **serializer.validated_data,
+            )
+        except SaleValidationError as exc:
+            # camelCase renderer converts inventory_item_id → inventoryItemId in
+            # the error `lines`.
+            return Response(exc.payload, status=exc.status)
+        return Response(SaleSerializer(sale).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={200: None})
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        """Aggregate count + revenue for the dashboard cards (pagination-safe)."""
+        qs = self.get_queryset()
+        revenue = qs.aggregate(r=Sum("grand_total"))["r"] or Decimal("0.00")
+        return Response(
+            {"count": qs.count(), "revenue": str(revenue.quantize(Decimal("0.01")))}
+        )

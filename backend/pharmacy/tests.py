@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 
 from core.test_support import ClerkAuthTestMixin
 
-from .models import InventoryItem
+from .models import InventoryItem, Pharmacy
 
 User = get_user_model()
 
@@ -15,8 +15,14 @@ class InventoryTests(ClerkAuthTestMixin, APITestCase):
         self.pharma = User.objects.create_user(
             email="ph@example.com", password="pw123456", name="Pharma User", role="pharmacy"
         )
-        InventoryItem.objects.create(name="Paracetamol", quantity=150, price=5.99, low_stock_threshold=50)
-        InventoryItem.objects.create(name="Azithromycin", quantity=5, price=19.99, low_stock_threshold=10)
+        # Inventory is scoped to the caller's own pharmacy — link one.
+        self.pharmacy = Pharmacy.objects.create(name="Test Pharmacy", city="Testville", user=self.pharma)
+        InventoryItem.objects.create(
+            name="Paracetamol", quantity=150, price=5.99, low_stock_threshold=50,
+            pharmacy=self.pharmacy)
+        InventoryItem.objects.create(
+            name="Azithromycin", quantity=5, price=19.99, low_stock_threshold=10,
+            pharmacy=self.pharmacy)
 
     def _auth(self, email):
         user = User.objects.get(email=email)

@@ -1,112 +1,95 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Link } from 'expo-router';
+// Post-sign-in dispatcher. Unauthenticated -> sign-in; authenticated -> the
+// caller's role portal home (PRD §7, Task 14). Keys off Clerk `isLoaded` only
+// so an offline cached session still routes without a network call.
+//
+// DEMO_BYPASS mode (no Clerk): render a role picker instead — the "login ->
+// role -> portal" preview entry. OFF by default; original behavior otherwise.
+import React from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Redirect, useRouter } from 'expo-router';
+import { useAuth } from '@clerk/clerk-expo';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import {
+  ButtonRow,
+  FrostedCanvas,
+  GhostButton,
+  Glass,
+  Greeting,
+  Meta,
+  SectionLabel,
+} from '@/components/frosted';
+import { colors, sizes, space } from '@/theme/tokens';
+import { ENV } from '@/config/env';
+import { PORTAL_HOME } from '@/auth/RoleGate';
+import { Role, useRole } from '@/auth/useRole';
+import { setDemoRole } from '@/auth/demoRole';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+const DEMO_ROLES: { role: Role; label: string }[] = [
+  { role: 'patient', label: 'Patient' },
+  { role: 'doctor', label: 'Doctor' },
+  { role: 'pharmacy', label: 'Pharmacy' },
+  { role: 'admin', label: 'Admin' },
+];
+
+// Laid out as gap-9 pairs so each option keeps the design's button proportions
+// (§6) instead of stacking four full-width slabs.
+const ROLE_ROWS = [DEMO_ROLES.slice(0, 2), DEMO_ROLES.slice(2)];
+
+function RolePicker() {
+  const router = useRouter();
+  const choose = (role: Role) => {
+    setDemoRole(role);
+    router.push(PORTAL_HOME[role]);
+  };
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <FrostedCanvas style={styles.picker}>
+      <View style={styles.pickerInner}>
+        <Greeting>
+          Arogya<Text style={styles.wordmarkMuted}> Sethu</Text>
+        </Greeting>
+        <Meta style={styles.subtitle}>Demo preview — choose a portal</Meta>
+        <Glass level="heavy" padding={space.glass}>
+          <SectionLabel>Go to</SectionLabel>
+          {ROLE_ROWS.map((row, i) => (
+            <ButtonRow key={row[0]?.role ?? i} style={i > 0 ? styles.rowGap : undefined}>
+              {row.map(({ role, label }) => (
+                <GhostButton key={role} label={label} onPress={() => choose(role)} style={styles.action} />
+              ))}
+            </ButtonRow>
+          ))}
+        </Glass>
+      </View>
+    </FrostedCanvas>
   );
 }
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+function ClerkDispatcher() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const role = useRole();
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+  if (!isLoaded) {
+    return (
+      <FrostedCanvas style={styles.splash}>
+        <ActivityIndicator size="large" color={colors.ink} />
+      </FrostedCanvas>
+    );
+  }
+  if (!isSignedIn) return <Redirect href="/(auth)/sign-in" />;
+  return <Redirect href={PORTAL_HOME[role]} />;
+}
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-          <Link href="/(patient)/reports" style={styles.devLink}>
-            <ThemedText type="code">View Patient Screens /(patient)/reports</ThemedText>
-          </Link>
-          <Link href="/(doctor)" style={styles.devLink}>
-            <ThemedText type="code">View Provider Screens /(doctor)</ThemedText>
-          </Link>
-          <Link href="/(pharmacy)" style={styles.devLink}>
-            <ThemedText type="code">View Pharmacy Screens /(pharmacy)</ThemedText>
-          </Link>
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
+export default function Index() {
+  if (ENV.DEMO_BYPASS) return <RolePicker />;
+  return <ClerkDispatcher />;
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-  devLink: {
-    marginTop: 10,
-    alignSelf: 'center',
-  }
+  // <FrostedCanvas> supplies flex + the pearl gradient; these only lay out.
+  splash: { alignItems: 'center', justifyContent: 'center' },
+  picker: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: sizes.screenHPad },
+  pickerInner: { width: '100%', maxWidth: 460 },
+  wordmarkMuted: { color: colors.muted },
+  subtitle: { marginTop: space.label, marginBottom: space.section },
+  rowGap: { marginTop: 9 },
+  action: { flex: 1 },
 });

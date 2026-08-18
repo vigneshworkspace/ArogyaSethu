@@ -1,142 +1,309 @@
-import React from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+// Book Appointment — Frosted Care. §7 order: the doctor (the 40px greeting is
+// the one big thing) → the booking panel, which is this screen's single primary
+// object on glass → the action bar as the closing glass block.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import Svg, { Path, Circle } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
-import { calendar, timeSlots } from '../../../src/data/patient-mock-screens';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Network from 'expo-network';
+
+import { useAppointmentsApi } from '@/api/appointments';
+import { useDoctorsApi } from '@/api/doctors';
+import { formatLocalTime } from '@/api/time';
+import { ApiError, type DoctorDto, type SlotDto } from '@/api/types';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import {
+  Avatar,
+  BodyText,
+  FrostedCanvas,
+  GhostButton,
+  Glass,
+  Greeting,
+  Hairline,
+  InkButton,
+  Meta,
+  SafetyNote,
+  SectionLabel,
+} from '@/components/frosted';
+import { colors, font, radius, sizes, space } from '@/theme/tokens';
+
+function utcDate(offsetDays = 0): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Local calendar day key for a UTC instant (groups slots by device date). */
+function localDayKey(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** "Dr. Belinda Lehner" → "BL" for the single accent-gradient avatar (§6). */
+function initialsOf(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((p) => p && !/^(dr|prof)\.?$/i.test(p));
+  const first = parts[0]?.[0] ?? '';
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+  return (first + last).toUpperCase() || 'DR';
+}
 
 export default function DoctorDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { id, triageSessionUuid } = useLocalSearchParams<{ id: string; triageSessionUuid?: string }>();
+  const docId = String(id);
+  const uuid = triageSessionUuid ? String(triageSessionUuid) : undefined;
+
+  const { getDoctor, getSlots } = useDoctorsApi();
+  const { bookAppointment } = useAppointmentsApi();
+
+  const [doctor, setDoctor] = useState<DoctorDto | null>(null);
+  const [slots, setSlots] = useState<SlotDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
+  const [booking, setBooking] = useState(false);
+  const [offline, setOffline] = useState(false);
+
+  const refreshSlots = useCallback(async () => {
+    const data = await getSlots(docId, utcDate(0), utcDate(13));
+    setSlots(data);
+    return data;
+  }, [getSlots, docId]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const net = await Network.getNetworkStateAsync();
+      setOffline(net.isConnected === false);
+      const [doc] = await Promise.all([getDoctor(docId), refreshSlots()]);
+      setDoctor(doc);
+    } catch {
+      // leave doctor null → error state
+    } finally {
+      setLoading(false);
+    }
+  }, [getDoctor, refreshSlots, docId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Group slots by local day.
+  const byDay = useMemo(() => {
+    const map = new Map<string, SlotDto[]>();
+    for (const s of slots) {
+      const key = localDayKey(s.startsAt);
+      const arr = map.get(key) ?? [];
+      arr.push(s);
+      map.set(key, arr);
+    }
+    return map;
+  }, [slots]);
+
+  const days = useMemo(() => Array.from(byDay.keys()), [byDay]);
+  const activeDay = selectedDay && byDay.has(selectedDay) ? selectedDay : days[0] ?? null;
+  const daySlots = activeDay ? byDay.get(activeDay) ?? [] : [];
+
+  // Booking flows through the payment screen first (booking -> payment). The
+  // chosen doctor + slot ride along as params; the demo payment screen confirms
+  // and lands the user on their appointments. "Video call now" stays instant.
+  const onBook = () => {
+    if (selectedSlot == null || !doctor) return;
+    router.push({
+      pathname: '/(patient)/payment',
+      params: { doctorId: String(doctor.id), slotId: String(selectedSlot) },
+    });
+  };
+
+  const onVideoNow = async () => {
+    if (!doctor) return;
+    setBooking(true);
+    try {
+      const appt = await bookAppointment({
+        doctorId: doctor.id,
+        kind: 'instant_video',
+        triageSessionUuid: uuid,
+      });
+      router.push({
+        pathname: '/call/[channel]',
+        params: {
+          channel: appt.channelName,
+          peerName: doctor.name,
+          peerSubtitle: `${doctor.speciality} · Video consult`,
+        },
+      });
+    } catch (err) {
+      Alert.alert('Could not start call', err instanceof ApiError ? err.detail : 'Please try again.');
+    } finally {
+      setBooking(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <FrostedCanvas style={{ paddingTop: insets.top }}>
+        <ScreenHeader title="Book Appointment" />
+        <View style={styles.centerScreen}>
+          <ActivityIndicator size="large" color={colors.ink} />
+        </View>
+      </FrostedCanvas>
+    );
+  }
+  if (!doctor) {
+    return (
+      <FrostedCanvas style={{ paddingTop: insets.top }}>
+        <ScreenHeader title="Book Appointment" />
+        <View style={styles.centerScreen}>
+          <SafetyNote style={styles.centerNote}>Could not load this doctor.</SafetyNote>
+          <GhostButton label="Retry" onPress={load} accessibilityLabel="Retry loading this doctor" />
+        </View>
+      </FrostedCanvas>
+    );
+  }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <FrostedCanvas style={{ paddingTop: insets.top }}>
+      <ScreenHeader title="Book Appointment" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#051B54" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-            <Path d="m15 18-6-6 6-6"/>
-          </Svg>
-        </Pressable>
-        <Text style={styles.headerTitle}>Book Appointment</Text>
-      </View>
+      <ScrollView contentContainerStyle={styles.scrollInner}>
+        <Avatar initials={initialsOf(doctor.name)} size={46} style={styles.avatar} />
+        <Greeting>{doctor.name}</Greeting>
+        <Meta style={styles.lede}>{doctor.speciality}</Meta>
+        <Meta style={styles.metaLine}>{doctor.hospitalName} · {doctor.city}</Meta>
+        <Meta style={styles.metaLine}>Rated {doctor.rating}</Meta>
 
-      <ScrollView style={styles.content} contentContainerStyle={styles.scrollInner}>
+        {/* The one primary object: choose a day, then a time. */}
+        <Glass level="heavy" padding={space.glass} style={styles.panel}>
+          {days.length === 0 ? (
+            <>
+              <SectionLabel>Availability</SectionLabel>
+              <BodyText>No available slots — try Video call now.</BodyText>
+            </>
+          ) : (
+            <>
+              <SectionLabel>Select day</SectionLabel>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.dayScroll}
+                contentContainerStyle={styles.dayRow}>
+                {days.map((d) => {
+                  const active = activeDay === d;
+                  return (
+                    <Pressable
+                      key={d}
+                      onPress={() => { setSelectedDay(d); setSelectedSlot(null); }}
+                      accessibilityRole="button"
+                      accessibilityLabel={d}
+                      accessibilityState={{ selected: active }}
+                      style={({ pressed }) => [
+                        styles.choice,
+                        active ? styles.choiceActive : null,
+                        pressed && !active ? styles.choicePressed : null,
+                      ]}>
+                      <Text style={[styles.choiceText, active ? styles.choiceTextActive : null]}>{d}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
 
-        {/* Doctor Summary Row */}
-        <View style={styles.doctorSummary}>
-          <LinearGradient colors={['#DDE3F7', '#C7D2F1']} start={{x:0, y:0}} end={{x:0.3, y:1}} style={styles.doctorImageGradient}>
-            <Svg width={30} height={30} viewBox="0 0 24 24" fill="rgba(9,48,149,0.5)">
-              <Circle cx={12} cy={8} r={5}/>
-              <Path d="M3 23c0-5 4-8 9-8s9 3 9 8z"/>
-            </Svg>
-          </LinearGradient>
-          <View style={styles.doctorInfo}>
-            <View style={styles.doctorNameRow}>
-              <Text style={styles.doctorName}>Dr. Warner Miller</Text>
-              <Svg width={14} height={14} viewBox="0 0 24 24" fill="#093095">
-                 <Path d="M12 2l3.09 3.09L19 6l-.91 4.09L22 12l-3.91 1.91L19 18l-3.91-.91L12 22l-3.09-3.09L5 18l.91-4.09L2 12l3.91-1.91L5 6l3.91.91L12 2zm-1 14.5l6-6-1.4-1.4-4.6 4.6-2.6-2.6L7 12.5l4 4z"/>
-              </Svg>
-            </View>
-            <Text style={styles.doctorSpec}>General Physician</Text>
-            <Text style={styles.doctorHospital} numberOfLines={1}>Vihaa Hospital, Multi-Speciality hosp...</Text>
-          </View>
-        </View>
+              <Hairline soft style={styles.panelRule} />
 
-        {/* Date Selector */}
-        <Text style={styles.sectionHeading}>Select Date</Text>
-        <View style={styles.monthRow}>
-          <Pressable style={styles.chevronBtn} onPress={() => {}}>
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#051B54" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="m15 18-6-6 6-6"/></Svg>
-          </Pressable>
-          <Text style={styles.monthText}>May 2026</Text>
-          <Pressable style={styles.chevronBtn} onPress={() => {}}>
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#051B54" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="m9 18 6-6-6-6"/></Svg>
-          </Pressable>
-        </View>
-
-        {/* Calendar Grid */}
-        <View style={styles.calendarContainer}>
-          <View style={styles.daysHeaderRow}>
-            {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((d, i) => (
-              <Text key={i} style={styles.dayHeaderText}>{d}</Text>
-            ))}
-          </View>
-          <View style={styles.calendarGrid}>
-             {calendar.map((c, i) => (
-               <View key={i} style={[styles.calendarCell, { backgroundColor: c.cbg }]}>
-                 <Text style={[styles.calendarCellText, { color: c.cfg }]}>{c.day}</Text>
-               </View>
-             ))}
-          </View>
-        </View>
-
-        {/* Time Slots */}
-        <View style={styles.timeSlotsHeader}>
-          <Text style={styles.sectionHeading}>Select Time</Text>
-          <View style={styles.legend}>
-             <View style={[styles.legendDot, { backgroundColor: '#CBD1DE' }]} />
-             <Text style={styles.legendText}>Available</Text>
-             <View style={[styles.legendDot, { backgroundColor: '#D06A72', marginLeft: 8 }]} />
-             <Text style={styles.legendText}>Booked</Text>
-          </View>
-        </View>
-
-        <View style={styles.timeSlotsGrid}>
-          {timeSlots.map((ts, i) => (
-            <View key={i} style={[styles.timeSlotCell, { backgroundColor: ts.bg }]}>
-              <Text style={[styles.timeSlotText, { color: ts.fg }]}>{ts.t}</Text>
-            </View>
-          ))}
-        </View>
-
+              <SectionLabel>Select time</SectionLabel>
+              <View style={styles.timeGrid}>
+                {daySlots.map((s) => {
+                  const active = selectedSlot === s.id;
+                  const label = formatLocalTime(s.startsAt);
+                  return (
+                    <Pressable
+                      key={s.id}
+                      onPress={() => setSelectedSlot(s.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={label}
+                      accessibilityState={{ selected: active }}
+                      style={({ pressed }) => [
+                        styles.choice,
+                        styles.timeCell,
+                        active ? styles.choiceActive : null,
+                        pressed && !active ? styles.choicePressed : null,
+                      ]}>
+                      <Text style={[styles.choiceText, active ? styles.choiceTextActive : null]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
+        </Glass>
       </ScrollView>
 
-      {/* Bottom Button */}
-      <View style={styles.bottomSection}>
-        <Pressable style={styles.continueButton} onPress={() => {}}>
-          <Text style={styles.continueButtonText}>Continue</Text>
-        </Pressable>
-      </View>
-
-    </View>
+      {/* Closing glass block: the actions, over the scrolling content. */}
+      <Glass
+        level="soft"
+        radii={{ topLeft: radius.glass, topRight: radius.glass, bottomLeft: 0, bottomRight: 0 }}>
+        <View style={[styles.bottomSection, { paddingBottom: Math.max(space.glass, insets.bottom) }]}>
+          <InkButton
+            label={booking ? 'Booking…' : 'Book appointment'}
+            disabled={selectedSlot == null || offline || booking}
+            onPress={onBook}
+            accessibilityLabel="Book appointment"
+          />
+          <GhostButton
+            label="Video call now"
+            disabled={offline || booking}
+            onPress={onVideoNow}
+            accessibilityLabel="Start a video call now"
+          />
+          {offline ? <Meta style={styles.offlineHint}>Booking needs an internet connection.</Meta> : null}
+        </View>
+      </Glass>
+    </FrostedCanvas>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: { height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, borderBottomWidth: 1, borderBottomColor: '#EEF1F6' },
-  backButton: { position: 'absolute', left: 24, width: 44, height: 44, borderRadius: 14, borderWidth: 1.5, borderColor: '#EEF1F6', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 19, color: '#051B54' },
-  content: { flex: 1 },
-  scrollInner: { padding: 24 },
-  doctorSummary: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: '#EEF1F6', marginBottom: 24 },
-  doctorImageGradient: { width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  doctorInfo: { flex: 1 },
-  doctorNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  doctorName: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 17, color: '#051B54' },
-  doctorSpec: { fontSize: 12.5, color: '#9AA0B4', marginBottom: 4 },
-  doctorHospital: { fontSize: 12, color: '#8A8FA3' },
-  sectionHeading: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 18, color: '#051B54', marginBottom: 16 },
-  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
-  chevronBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  monthText: { fontFamily: 'LeagueSpartan_700Bold', fontSize: 16, color: '#051B54' },
-  calendarContainer: { marginBottom: 30 },
-  daysHeaderRow: { flexDirection: 'row', marginBottom: 12 },
-  dayHeaderText: { width: '14.2857%', textAlign: 'center', fontSize: 11, fontWeight: '600', color: '#9AA0B4' },
-  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calendarCell: { width: '14.2857%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  calendarCellText: { fontSize: 14, fontWeight: '500' },
-  timeSlotsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  legend: { flexDirection: 'row', alignItems: 'center' },
-  legendDot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
-  legendText: { fontSize: 12, color: '#9AA0B4' },
-  timeSlotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  timeSlotCell: { width: '30%', paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  timeSlotText: { fontSize: 13, fontWeight: '600' },
-  bottomSection: { padding: 24, paddingTop: 14 },
-  continueButton: { height: 56, borderRadius: 16, backgroundColor: '#093095', alignItems: 'center', justifyContent: 'center' },
-  continueButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  centerScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.label, paddingHorizontal: sizes.screenHPad },
+  centerNote: { alignSelf: 'stretch' },
+
+  scrollInner: { paddingHorizontal: sizes.screenHPad, paddingTop: 10, paddingBottom: space.major },
+  avatar: { marginBottom: space.label },
+  lede: { marginTop: 10 },
+  metaLine: { marginTop: 4 },
+
+  panel: { marginTop: space.section },
+  panelRule: { marginHorizontal: -space.glass, marginVertical: space.glass },
+  dayScroll: { flexGrow: 0 },
+  dayRow: { gap: 9, paddingRight: 4 },
+
+  choice: {
+    minHeight: sizes.hit,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+    borderRadius: radius.button,
+    backgroundColor: 'rgba(255,255,255,0.55)',
+    borderWidth: 1,
+    borderColor: colors.rimBright,
+  },
+  choiceActive: { backgroundColor: colors.ink, borderColor: colors.ink },
+  choicePressed: { opacity: 0.8 },
+  choiceText: { fontFamily: font.bodyMed, fontSize: 13, color: colors.body },
+  choiceTextActive: { color: '#fff' },
+  timeCell: { flexGrow: 1, flexBasis: '29%' },
+  timeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+
+  bottomSection: { paddingHorizontal: space.glass, paddingTop: space.glass, gap: 9 },
+  offlineHint: { textAlign: 'center' },
 });

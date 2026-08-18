@@ -75,6 +75,7 @@ LOCAL_APPS = [
     "pharmacy",
     "ai",
     "video",
+    "adminportal",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -172,10 +173,15 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ),
     # camelCase renderer/parser so JSON keys match the frontend contract.
+    # Browsable HTML API only in DEBUG: it renders a Django template, and the
+    # test client's template instrumentation crashes under Python 3.14
+    # (django.template.context.Context.__copy__). Tests run with DEBUG=False, so
+    # they use JSON only; dev keeps the browsable explorer.
     "DEFAULT_RENDERER_CLASSES": (
         "djangorestframework_camel_case.render.CamelCaseJSONRenderer",
+    ) + ((
         "djangorestframework_camel_case.render.CamelCaseBrowsableAPIRenderer",
-    ),
+    ) if DEBUG else ()),
     "DEFAULT_PARSER_CLASSES": (
         "djangorestframework_camel_case.parser.CamelCaseJSONParser",
         "djangorestframework_camel_case.parser.CamelCaseFormParser",
@@ -189,6 +195,21 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
+}
+
+# djangorestframework-camel-case: by default the parser/renderer recurse into
+# nested JSON and rewrite *every* key. For opaque JSONField payloads whose keys
+# are verbatim data (e.g. X-ray `probabilities` medical-class labels like
+# "Pleural effusion", or `metadata` filenames), that would corrupt the keys on
+# the way in AND out. `ignore_fields` leaves the *values* of these keys
+# untouched in both directions so they round-trip exactly as sent.
+JSON_CAMEL_CASE = {
+    "JSON_UNDERSCOREIZE": {
+        # `features` (risk-screener clinical inputs) joins probabilities/metadata:
+        # its keys are opaque verbatim data (e.g. "HbA1c") that must not be
+        # underscoreized on the way in — ai/risk.py canonicalizes them itself.
+        "ignore_fields": ("probabilities", "metadata", "features"),
+    },
 }
 
 # drf-spectacular: keep camelCase in the generated schema too.
@@ -222,12 +243,18 @@ CORS_ALLOW_CREDENTIALS = True
 CLERK_JWKS_URL = env("CLERK_JWKS_URL", default="")
 CLERK_ISSUER = env("CLERK_ISSUER", default="")
 CLERK_SECRET_KEY = env("CLERK_SECRET_KEY", default="")
+# Clerk Backend API base (admin role changes PATCH publicMetadata here — §11.2).
+CLERK_API_BASE = env("CLERK_API_BASE", default="https://api.clerk.com")
 # Accepted clock skew (seconds) for exp/nbf/iat validation.
 CLERK_JWT_LEEWAY = env.int("CLERK_JWT_LEEWAY", default=30)
 
 # Google GenAI — AI engine falls back to a canned reply when this is empty.
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 GEMINI_MODEL = env("GEMINI_MODEL", default="gemini-1.5-flash")
+
+# Risk screener (ai/risk.py): default to the deterministic heuristic stub.
+# Flip to True only once a real per-disease model is wired into _predict_real.
+USE_REAL_RISK_MODEL = env.bool("USE_REAL_RISK_MODEL", default=False)
 
 # Agora — token signing is a STUB until the user wires their certificate.
 AGORA_APP_ID = env("AGORA_APP_ID", default="")
@@ -244,3 +271,20 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
+
+# --------------------------------------------------------------------------
+# Logging — route request/5xx errors to the console. Django's default
+# `django.request` logger uses AdminEmailHandler, which renders the technical
+# traceback template; that template's Context.__copy__ crashes under Python
+# 3.14 during tests. Console logging avoids it and is the sane default with no
+# SMTP configured.
+# --------------------------------------------------------------------------
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+    },
+}
