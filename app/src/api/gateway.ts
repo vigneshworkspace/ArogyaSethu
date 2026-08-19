@@ -102,7 +102,11 @@ export function chatStream(
       {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${jwt}`,
+          // An empty jwt (DEMO_BYPASS has no Clerk session) would send the header
+          // as a bare "Bearer" once HTTP strips the trailing space, which the
+          // gateway rejects with 401. Send an explicit anonymous marker instead —
+          // the gateway only checks for the Bearer prefix in dev.
+          Authorization: `Bearer ${jwt || 'anonymous'}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(req),

@@ -14,12 +14,32 @@ import json
 import os
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from sse_starlette.sse import EventSourceResponse
 
 from triage import llm, prompts
 from triage.schemas import TriageLLMOutput, max_level
 
 app = FastAPI(title="Arogya Sethu AI Gateway", version="0.1.0")
+
+# The native app is not subject to CORS, but the Expo web target is: without this
+# the browser blocks the SSE POST at preflight and every turn fails. Origins come
+# from GATEWAY_CORS_ORIGINS (comma-separated); the default covers `expo start --web`.
+_CORS_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "GATEWAY_CORS_ORIGINS",
+        "http://localhost:8081,http://localhost:8082,http://localhost:8083,http://localhost:19006",
+    ).split(",")
+    if o.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # §8.4 rule 3: at most one follow-up per turn; conclude after this many.
 MAX_FOLLOW_UPS = 3
