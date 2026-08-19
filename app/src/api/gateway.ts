@@ -3,11 +3,20 @@
 // useDjangoApi() — chat streams over SSE and /health is a plain fetch.
 //
 // `chatStream` opens `POST /v1/chat/stream`, forwards each `event: token`
-// (`data: {"text": "..."}`) to `handlers.onToken`, and resolves with the single
-// terminal `event: result` payload. Callers discriminate that payload on
+// (`data: {"text": "..."}`) to `handlers.onToken`, and both fires
+// `handlers.onResult` with — and resolves to — the single terminal
+// `event: result` payload. Callers discriminate that payload on
 // `'level' in payload` (concluded TriageResult vs. a follow-up question). Any
 // network / HTTP / SSE failure — or 30 s of silence — rejects with GatewayError;
 // the triage L3 engine translates that into its own GatewayUnavailableError.
+//
+// WHICH HALF OF THE STREAM MEANS WHAT. The `token` frames are the user-facing
+// SENTENCE (the follow-up question, or the rationale) and exist for the live
+// typing bubble — they are display text, nothing more. The `result` frame is the
+// only authoritative output: level, rationale, specialtyHint, layerUsed, usedStub.
+// A caller that infers a verdict from the prose is wrong, and a caller that
+// ignores the frame silently loses a RED. eval/run_eval.py is the reference
+// client for this contract.
 import EventSource from 'react-native-sse';
 
 import { ENV } from '@/config/env';
@@ -35,7 +44,15 @@ export interface ChatConcludedPayload {
   rationale: string;
   specialtyHint: string | null;
   redFlagHit: string | null;
+  /** True when the gateway's canned fallback answered, not a model (§17.4). */
   usedStub: boolean;
+  /**
+   * The gateway's own backend label. NOT `@/triage/types`' LlmMode — that is the
+   * app-side `cloud | local | none`; the gateway speaks
+   * `gemini | medgemma-local | none` (gateway/triage/schemas.py). Do not assign
+   * one to the other without mapping.
+   */
+  llmMode: 'gemini' | 'medgemma-local' | 'none';
   sessionId: string;
 }
 
@@ -47,9 +64,14 @@ export interface ChatFollowUpPayload {
 /** The single `event: result` payload; discriminated on `'level' in payload`. */
 export type ChatResultPayload = ChatConcludedPayload | ChatFollowUpPayload;
 
-/** Streaming callbacks. Both are optional (medchat only needs `onToken`). */
+/**
+ * Streaming callbacks. Both are optional, but a caller that skips BOTH `onResult`
+ * and the resolved value has thrown the verdict away — see the header note.
+ */
 export interface ChatStreamHandlers {
+  /** Display text for the live typing bubble. Never a decision input. */
   onToken?: (text: string) => void;
+  /** The authoritative terminal payload. Also the promise's resolved value. */
   onResult?: (payload: ChatResultPayload) => void;
 }
 

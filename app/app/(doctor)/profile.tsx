@@ -3,11 +3,24 @@
 // useMe name/email on first run, edits with real useState, and persists via a
 // localStorage-style util so changes survive a reload.
 //
+// DEVICE-LOCAL ON PURPOSE — do not "fix" by inventing an endpoint. Django has no
+// profile write path this app can reach: `/api/auth/me/` is GET-only
+// (accounts.MeView), and `clinical.Doctor` — which a doctor MAY PATCH — carries
+// only name/speciality/hospitalName/city/pincode/status, has no column for the
+// fee, bio, experience or contact fields below, and no endpoint reveals which
+// Doctor row belongs to the caller. Availability is the same story twice over:
+// `Doctor.status` exists but booking (clinical.AppointmentViewSet.create) never
+// consults it, so persisting it would change a directory chip while still
+// leaving an "off duty" doctor bookable. Every label here therefore says
+// "on this device" and claims nothing about the server.
+//
 // Frosted Care (design.md): the ONE oversized element is the 40px <Greeting>
 // carrying the doctor's name. Two blocks earn glass — the availability picker
 // and the form itself, which is a single soft panel rather than a panel per
 // section (§1, §8). Fields are hairline rows; Save/Cancel is one <ButtonRow>
-// of <InkButton> + <GhostButton>, never a coloured destructive pair.
+// of <InkButton> + <GhostButton>, never a coloured destructive pair. The
+// Settings entry is a bare hairline row — it is the doctor portal's only route
+// to sign-out.
 import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -21,12 +34,15 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import Svg, { Path } from 'react-native-svg';
 
 import { useMe } from '@/api/useMe';
 import { DoctorTabBar } from '@/components/DoctorTabBar';
 import {
   Avatar,
   ButtonRow,
+  CardTitle,
   Chip,
   FrostedCanvas,
   GhostButton,
@@ -35,6 +51,7 @@ import {
   Hairline,
   InkButton,
   Meta,
+  SafetyNote,
   SectionLabel,
 } from '@/components/frosted';
 import { colors, font, radius, sizes, space, type } from '@/theme/tokens';
@@ -104,6 +121,7 @@ function Field({
 
 export default function DoctorProfileScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { me } = useMe();
 
   const [form, setForm] = useState<DoctorProfile>(() => loadDoctorProfile());
@@ -181,7 +199,7 @@ export default function DoctorProfileScreen() {
 
           {/* ── availability, on light glass ───────────────────────── */}
           <SectionLabel>Availability</SectionLabel>
-          <Glass level="light" radius={radius.button} style={styles.segmentGlass}>
+          <Glass level="light" radius={radius.button} style={styles.segmentBelow}>
             <View style={styles.segment}>
               {AVAILABILITY.map((opt) => {
                 const active = form.availability === opt.key;
@@ -201,6 +219,12 @@ export default function DoctorProfileScreen() {
               })}
             </View>
           </Glass>
+
+          {/* Booking never consults this — promise nothing it does not do. */}
+          <SafetyNote style={styles.availabilityNote}>
+            Availability is stored on this device only. It does not change your public listing and
+            does not stop patients booking you.
+          </SafetyNote>
 
           {/* ── one glass panel for the whole form, hairline rows ──── */}
           <Glass level="soft" padding={space.glass} style={styles.formGlass}>
@@ -285,21 +309,50 @@ export default function DoctorProfileScreen() {
             />
           </Glass>
 
+          {/* There is no profile write endpoint — never imply the server has this. */}
+          <SafetyNote style={styles.formNote}>
+            These details are saved on this device only. The server has no doctor-profile update
+            endpoint yet, so patients and pharmacies do not see them.
+          </SafetyNote>
+
           {flash ? (
             <View style={styles.savedRow} accessibilityLiveRegion="polite">
-              <Chip tone="ok">Profile saved</Chip>
+              <Chip tone="mute">Saved on this device</Chip>
             </View>
           ) : null}
 
           <ButtonRow style={styles.actions}>
             <InkButton
-              label="Save changes"
+              label="Save on this device"
               disabled={!dirty}
               onPress={onSave}
               style={styles.flex1}
             />
             <GhostButton label="Cancel" disabled={!dirty} onPress={onCancel} style={styles.flex1} />
           </ButtonRow>
+
+          {/* ── account: the doctor portal's only route to sign-out ── */}
+          <SectionLabel style={styles.accountLabel}>Account</SectionLabel>
+          <Hairline soft />
+          <Pressable
+            style={({ pressed }) => [styles.settingsRow, pressed && styles.settingsRowPressed]}
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Settings: language, on-device models and sign out">
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+            </Svg>
+            <View style={styles.settingsInfo}>
+              <CardTitle small numberOfLines={1}>
+                Settings
+              </CardTitle>
+              <Meta style={styles.settingsSub}>Language, on-device models, sign out</Meta>
+            </View>
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.faint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="m9 18 6-6-6-6" />
+            </Svg>
+          </Pressable>
+          <Hairline soft />
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -317,7 +370,8 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, minWidth: 0 },
   headerSub: { marginTop: 8 },
 
-  segmentGlass: { marginBottom: space.section },
+  segmentBelow: { marginBottom: space.label },
+  availabilityNote: { marginBottom: space.section },
   segment: { flexDirection: 'row', padding: 4, gap: 4 },
   segmentBtn: {
     flex: 1,
@@ -338,6 +392,19 @@ const styles = StyleSheet.create({
   fieldInput: { fontFamily: font.bodyMed, fontSize: 15, color: colors.ink, padding: 0, minHeight: 22 },
   fieldInputMultiline: { minHeight: 58, textAlignVertical: 'top' },
 
+  formNote: { marginBottom: space.label },
   savedRow: { marginBottom: space.label },
   actions: { marginTop: 0 },
+
+  accountLabel: { marginTop: space.major },
+  settingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    paddingVertical: 15,
+    minHeight: sizes.hit,
+  },
+  settingsRowPressed: { opacity: 0.7 },
+  settingsInfo: { flex: 1, minWidth: 0 },
+  settingsSub: { marginTop: 3 },
 });

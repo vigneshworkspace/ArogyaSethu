@@ -20,6 +20,14 @@ import type { TriageResult } from '@/triage/types';
 
 const QUEUE_KEY = 'outbox:triage-sessions';
 const TRIAGE_ENDPOINT = '/api/triage-sessions/';
+// Django applies IsAuthenticated globally, so an unauthenticated POST 401s and the
+// row would requeue forever. Callers pass a token getter; rows that exhaust this
+// many attempts are dropped rather than retried until the end of time.
+const MAX_ATTEMPTS = 8;
+
+/** Mints a Clerk bearer for the queued POST. Clerk owns the session, so the token
+ *  must be fetched at delivery time, never stored on the row. */
+export type TokenGetter = () => Promise<string | null>;
 
 export interface OutboxRow {
   id: string;
@@ -65,13 +73,17 @@ export async function getUnsyncedCount(): Promise<number> {
   return readQueue().length;
 }
 
-async function postRow(row: OutboxRow): Promise<boolean> {
+async function postRow(row: OutboxRow, getToken?: TokenGetter): Promise<boolean> {
   // Demo mode: no live backend — treat as delivered so the outbox stays empty.
   if (ENV.DEMO_BYPASS) return true;
   try {
+    const token = getToken ? await getToken().catch(() => null) : null;
     const res = await fetch(`${ENV.DJANGO_URL}${row.endpoint}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify(row.payload),
     });
     // 2xx (created/idempotent update) or 409 (duplicate) → server has it (§14).
@@ -89,6 +101,7 @@ async function postRow(row: OutboxRow): Promise<boolean> {
 export async function persistTriageSession(
   result: TriageResult,
   cough: AttachedCoughResult | null,
+  getToken?: TokenGetter,
 ): Promise<void> {
   const payload: TriageSessionBody = { ...triageResultToBody(result), coughResult: cough };
   const row: OutboxRow = {
@@ -100,7 +113,7 @@ export async function persistTriageSession(
     createdAt: new Date().toISOString(),
   };
 
-  const delivered = await postRow(row);
+  const delivered = await postRow(row, getToken);
   const current = readQueue();
   // Drop any earlier queued attempt for this same session (dedupe by uuid).
   const withoutThis = current.filter((r) => r.sessionUuid !== row.sessionUuid);
@@ -114,22 +127,29 @@ export async function persistTriageSession(
   throw new Error('triage session queued for later sync');
 }
 
-/** Attempt to deliver every queued row; keeps (and increments) the ones that fail. */
-export async function flush(): Promise<void> {
+/**
+ * Attempt to deliver every queued row; keeps (and increments) the ones that fail.
+ * A row that has failed MAX_ATTEMPTS times is dropped — without a cap a row the
+ * server will never accept (malformed payload, revoked account) requeues forever
+ * and the Settings counter only ever grows.
+ */
+export async function flush(getToken?: TokenGetter): Promise<void> {
   const rows = readQueue();
   if (rows.length === 0) return;
   const remaining: OutboxRow[] = [];
   for (const row of rows) {
     // eslint-disable-next-line no-await-in-loop -- sequential keeps ordering/idempotency simple
-    const ok = await postRow(row);
-    if (!ok) remaining.push({ ...row, attempts: row.attempts + 1 });
+    const ok = await postRow(row, getToken);
+    if (!ok && row.attempts + 1 < MAX_ATTEMPTS) {
+      remaining.push({ ...row, attempts: row.attempts + 1 });
+    }
   }
   writeQueue(remaining);
 }
 
 /** Reset attempt counters and re-flush (Settings "Retry"). */
-export async function retryFailed(): Promise<void> {
+export async function retryFailed(getToken?: TokenGetter): Promise<void> {
   const rows = readQueue();
   if (rows.length > 0) writeQueue(rows.map((r) => ({ ...r, attempts: 0 })));
-  await flush();
+  await flush(getToken);
 }

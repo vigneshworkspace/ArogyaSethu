@@ -8,17 +8,38 @@
 // undefined — and Leaflet touches `window` at import time. So Leaflet's JS is
 // dynamically imported inside a browser-only effect (never at module top). The
 // CSS import is SSR-safe (same as the app's global.css) and stays up top.
+//
+// Frosted Care: the RN layout mirrors map.tsx exactly — pearl canvas, a glass
+// search field, and the clinic list as the ONE primary block on heavy glass with
+// hairline rows. Leaflet's marker/popup DOM is raw HTML, so it cannot use the RN
+// primitives; it is written from the same tokens instead.
+//
+// HONESTY: the three clinics are DEMO data pinned at fixed offsets from the map
+// centre — there is no real clinic source. The notice below the map is therefore
+// UNCONDITIONAL; it previously appeared only when geolocation was denied, which
+// left the fake clinics undisclosed once the browser granted a position.
 import 'leaflet/dist/leaflet.css';
 import type * as L from 'leaflet';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Path, Circle } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { colors, font, gradients } from '@/theme/tokens';
+import {
+  Avatar,
+  BodyText,
+  CardTitle,
+  FrostedCanvas,
+  Glass,
+  Hairline,
+  InkButton,
+  Meta,
+  SafetyNote,
+  SectionLabel,
+} from '@/components/frosted';
+import { colors, font, radius, serviceTints, sizes, space } from '@/theme/tokens';
 import {
   DEFAULT_CENTER,
   clinicMatches,
@@ -33,20 +54,58 @@ type Leaflet = typeof import('leaflet');
 const MAP_HEIGHT = 320;
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
+const DEMO_NOTICE =
+  'Demo listings: these three clinics are sample data pinned a short distance from the map centre, not a real clinic directory.';
+const LOCATE_NOTICE = ' Allow location access to centre the map on you.';
+
+// Leaflet takes HTML strings, so the popup/marker CSS is written from the same
+// tokens the RN side uses. Poppins is registered by expo-font on web; the
+// sans-serif fallback covers the frame before it loads.
+const WEB_BODY = `'${font.body}',sans-serif`;
+const WEB_SEMI = `'${font.bodySemi}',sans-serif`;
+const WEB_HEADING = `'${font.heading}',sans-serif`;
+
 const Star = ({ size = 12 }: { size?: number }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill={colors.primary}>
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill={colors.ink}>
     <Path d="M12 2l2.9 6.3 6.9.6-5.2 4.5 1.6 6.7L12 17l-6.2 3.6 1.6-6.7L2.2 8.9l6.9-.6z" />
   </Svg>
 );
 
+const DriveIcon = ({ color = '#fff' }: { color?: string }) => (
+  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M3 11l19-9-9 19-2-8-8-2z" />
+  </Svg>
+);
+
+const SearchIcon = () => (
+  <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={1.9} strokeLinecap="round">
+    <Circle cx={11} cy={11} r={7} />
+    <Path d="m20 20-3-3" />
+  </Svg>
+);
+
+const PlaceIcon = () => (
+  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={colors.faint} strokeWidth={1.7}>
+    <Path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" />
+    <Circle cx={12} cy={10} r={2.2} />
+  </Svg>
+);
+
+const ClockIcon = () => (
+  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={1.7} strokeLinecap="round">
+    <Circle cx={12} cy={12} r={9} />
+    <Path d="M12 7v5l3 2" />
+  </Svg>
+);
+
 function clinicIcon(lf: Leaflet, initials: string, tone: 'primary' | 'mid'): L.DivIcon {
-  const bg = tone === 'primary' ? colors.primary : colors.primaryMid;
+  const bg = tone === 'primary' ? colors.ink : colors.primaryMid;
   return lf.divIcon({
     className: '',
     iconSize: [38, 38],
     iconAnchor: [19, 36],
     popupAnchor: [0, -34],
-    html: `<div style="width:36px;height:36px;background:${bg};border-radius:18px 18px 18px 4px;transform:rotate(45deg);box-shadow:0 6px 12px rgba(9,48,149,.5);display:flex;align-items:center;justify-content:center;"><span style="transform:rotate(-45deg);color:#fff;font-weight:800;font-size:12px;font-family:sans-serif;letter-spacing:.5px;">${initials}</span></div>`,
+    html: `<div style="width:36px;height:36px;background:${bg};border-radius:18px 18px 18px 4px;transform:rotate(45deg);box-shadow:0 6px 12px rgba(29,26,40,.4);display:flex;align-items:center;justify-content:center;"><span style="transform:rotate(-45deg);color:#fff;font-family:${WEB_HEADING};font-size:12px;letter-spacing:.5px;">${initials}</span></div>`,
   });
 }
 
@@ -55,29 +114,29 @@ function userIcon(lf: Leaflet): L.DivIcon {
     className: '',
     iconSize: [22, 22],
     iconAnchor: [11, 11],
-    html: `<div style="width:20px;height:20px;border-radius:50%;background:${colors.primary};border:4px solid #fff;box-shadow:0 0 0 7px rgba(9,48,149,.18);"></div>`,
+    html: `<div style="width:20px;height:20px;border-radius:50%;background:${colors.accent};border:4px solid #fff;box-shadow:0 0 0 7px rgba(143,123,216,.22);"></div>`,
   });
 }
 
 // Custom doctor popup card (raw HTML — Leaflet popups take an HTML string).
 // Buttons carry their action in data-* so the shared popupopen handler can wire
-// them without per-marker closures.
+// them without per-marker closures. Ink for the primary action, never colour.
 function popupHtml(c: ResolvedClinic, url: string): string {
-  return `<div style="width:216px;font-family:sans-serif;">
+  return `<div style="width:216px;font-family:${WEB_BODY};">
     <div style="display:flex;gap:10px;align-items:center;">
-      <div style="width:44px;height:44px;border-radius:12px;background:#E7ECFB;display:flex;align-items:center;justify-content:center;color:${colors.primary};font-weight:800;font-size:16px;flex:none;">${c.initials}</div>
+      <div style="width:44px;height:44px;border-radius:22px;background:${serviceTints.doctors.tile[0]};display:flex;align-items:center;justify-content:center;color:${serviceTints.doctors.label};font-family:${WEB_HEADING};font-size:15px;flex:none;">${c.initials}</div>
       <div style="min-width:0;">
-        <div style="font-weight:800;color:#051B54;font-size:14px;line-height:1.2;">${c.name}</div>
-        <div style="color:#5B6070;font-size:12px;margin-top:2px;">${c.spec}</div>
+        <div style="font-family:${WEB_SEMI};color:${colors.ink};font-size:14px;line-height:1.3;">${c.name}</div>
+        <div style="color:${colors.body};font-size:12px;margin-top:2px;">${c.spec}</div>
       </div>
     </div>
-    <div style="display:flex;justify-content:space-between;margin-top:9px;color:#5B6070;font-size:12px;">
-      <span style="color:${colors.primary};font-weight:700;">★ ${c.rating}</span>
+    <div style="display:flex;justify-content:space-between;margin-top:9px;color:${colors.body};font-size:12px;">
+      <span style="color:${colors.ink};font-family:${WEB_SEMI};">★ ${c.rating}</span>
       <span>${c.eta} · ${c.distance}</span>
     </div>
     <div style="display:flex;gap:8px;margin-top:11px;">
-      <button class="rx-view" data-doc="${c.doctorId}" style="flex:1;background:${colors.primary};color:#fff;border:none;border-radius:10px;padding:9px 0;font-weight:700;font-size:12.5px;cursor:pointer;">View Profile</button>
-      <button class="rx-dir" data-url="${url}" style="flex:none;display:flex;align-items:center;gap:5px;background:#EAF0FF;color:${colors.primary};border:none;border-radius:10px;padding:9px 12px;font-weight:700;font-size:12.5px;cursor:pointer;">➤ Drive</button>
+      <button class="rx-view" data-doc="${c.doctorId}" style="flex:1;background:${colors.ink};color:#fff;border:none;border-radius:${radius.button}px;padding:10px 0;font-family:${WEB_SEMI};font-size:12.5px;cursor:pointer;">View Profile</button>
+      <button class="rx-dir" data-url="${url}" style="flex:none;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.6);color:${colors.ink};border:1px solid ${colors.rimBright};border-radius:${radius.button}px;padding:10px 12px;font-family:${WEB_SEMI};font-size:12.5px;cursor:pointer;">➤ Drive</button>
     </div>
   </div>`;
 }
@@ -213,132 +272,155 @@ export default function ExploreMapScreen() {
     window.open(directionsUrl({ lat: c.lat, lng: c.lng }, origin), '_blank', 'noopener,noreferrer');
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <FrostedCanvas style={{ paddingTop: insets.top }}>
       <ScreenHeader title="Explore" />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {/* Live search */}
-        <View style={styles.searchBar}>
-          <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke={colors.primary} strokeWidth={2} strokeLinecap="round">
-            <Circle cx={11} cy={11} r={7} />
-            <Path d="m20 20-3-3" />
-          </Svg>
-          <TextInput
-            style={styles.searchInput}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search doctor, specialty or hospital"
-            placeholderTextColor="#A8AEC1"
-            returnKeyType="search"
-          />
-          {query ? (
-            <Pressable onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={8}>
-              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#A8AEC1" strokeWidth={2} strokeLinecap="round">
-                <Path d="M18 6 6 18M6 6l12 12" />
-              </Svg>
-            </Pressable>
-          ) : null}
-        </View>
+        {/* Live search — glass, which §1 explicitly allows for a search field. */}
+        <Glass level="light" radius={radius.pill} style={styles.search}>
+          <View style={styles.searchInner}>
+            <SearchIcon />
+            <TextInput
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search doctor, specialty or hospital"
+              placeholderTextColor={colors.muted}
+              returnKeyType="search"
+            />
+            {query ? (
+              <Pressable onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={8}>
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={2} strokeLinecap="round">
+                  <Path d="M18 6 6 18M6 6l12 12" />
+                </Svg>
+              </Pressable>
+            ) : null}
+          </View>
+        </Glass>
 
-        {/* Real map */}
+        {/* Real map. Opaque tiles, so it is a clipped panel rather than glass. */}
         <View style={styles.mapPanel}>
           {/* Raw DOM node for Leaflet — valid here because the web renderer is
               react-dom. Native uses react-native-maps in map.tsx. */}
           <div ref={divRef} style={{ width: '100%', height: '100%' }} />
-          <Pressable style={styles.recenterBtn} onPress={recenter} accessibilityLabel="Recentre on my location">
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <Circle cx={12} cy={12} r={3} />
-              <Path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            </Svg>
+          <Pressable
+            style={styles.recenterBtn}
+            onPress={recenter}
+            accessibilityRole="button"
+            accessibilityLabel="Recentre on my location">
+            <Glass level="light" radius={sizes.hit / 2} style={styles.recenterGlass}>
+              <View style={styles.recenterInner}>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  <Circle cx={12} cy={12} r={3} />
+                  <Path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </Svg>
+              </View>
+            </Glass>
           </Pressable>
         </View>
 
-        {!located ? (
-          <Text style={styles.locHint}>Showing a demo area — allow location to see clinics near you.</Text>
-        ) : null}
+        {/* Unconditional: the clinics are demo data whether or not GPS worked. */}
+        <SafetyNote style={styles.notice}>
+          {located ? DEMO_NOTICE : DEMO_NOTICE + LOCATE_NOTICE}
+        </SafetyNote>
 
-        <Text style={styles.sectionTitle}>
-          {query ? `Results (${filtered.length})` : 'Nearby Clinics'}
-        </Text>
+        <SectionLabel style={styles.listLabel}>
+          {query ? `Results (${filtered.length})` : 'Nearby clinics'}
+        </SectionLabel>
 
         {filtered.length === 0 ? (
-          <Text style={styles.empty}>No doctors match “{query}”.</Text>
-        ) : null}
-
-        {filtered.map((c) => (
-          <View key={c.doctorId} style={styles.clinicCard}>
-            <Pressable style={styles.clinicMain} onPress={() => openDoctor(c.doctorId)} accessibilityRole="button">
-              <LinearGradient colors={gradients.patientBadge} start={{ x: 0, y: 0 }} end={{ x: 0.3, y: 1 }} style={styles.clinicAvatar}>
-                <Text style={styles.clinicAvatarText}>{c.initials}</Text>
-              </LinearGradient>
-              <View style={styles.clinicInfo}>
-                <View style={styles.clinicHeadRow}>
-                  <Text style={styles.clinicName} numberOfLines={1}>{c.name}</Text>
-                  <View style={styles.clinicRating}>
-                    <Star />
-                    <Text style={styles.clinicRatingText}>{c.rating}</Text>
-                  </View>
-                </View>
-                <Text style={styles.clinicSpec}>{c.spec}</Text>
-                <View style={styles.clinicMetaRow}>
-                  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={colors.faint} strokeWidth={1.7}>
-                    <Path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" />
-                    <Circle cx={12} cy={10} r={2.2} />
-                  </Svg>
-                  <Text style={styles.clinicHospital} numberOfLines={1}>{c.hospital}</Text>
-                </View>
-                <View style={styles.clinicMetaRow}>
-                  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={1.7} strokeLinecap="round">
-                    <Circle cx={12} cy={12} r={9} />
-                    <Path d="M12 7v5l3 2" />
-                  </Svg>
-                  <Text style={styles.clinicDistance}>{c.eta} · {c.distance}</Text>
+          <BodyText style={styles.empty}>No doctors match “{query}”.</BodyText>
+        ) : (
+          <Glass level="heavy" padding={space.glass}>
+            {filtered.map((c, i) => (
+              <View key={c.doctorId}>
+                {i > 0 ? <Hairline soft style={styles.rowRule} /> : null}
+                <View style={styles.row}>
+                  <Pressable
+                    style={({ pressed }) => [styles.rowMain, pressed ? styles.rowPressed : null]}
+                    onPress={() => openDoctor(c.doctorId)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${c.name}, ${c.spec}`}>
+                    <Avatar initials={c.initials} size={50} />
+                    <View style={styles.rowInfo}>
+                      <View style={styles.rowHead}>
+                        <CardTitle small style={styles.rowName} numberOfLines={1}>{c.name}</CardTitle>
+                        <View style={styles.rating}>
+                          <Star />
+                          <Meta style={styles.ratingText}>{c.rating}</Meta>
+                        </View>
+                      </View>
+                      <Meta style={styles.rowSpec}>{c.spec}</Meta>
+                      <View style={styles.metaRow}>
+                        <PlaceIcon />
+                        <Meta style={styles.metaText} numberOfLines={1}>{c.hospital}</Meta>
+                      </View>
+                      <View style={styles.metaRow}>
+                        <ClockIcon />
+                        <Meta style={styles.metaText}>{c.eta} · {c.distance}</Meta>
+                      </View>
+                    </View>
+                  </Pressable>
+                  <InkButton
+                    label="Drive"
+                    icon={<DriveIcon />}
+                    onPress={() => drive(c)}
+                    accessibilityLabel={`Directions to ${c.name}`}
+                    style={styles.driveBtn}
+                  />
                 </View>
               </View>
-            </Pressable>
-            <Pressable style={styles.driveBtn} onPress={() => drive(c)} accessibilityLabel={`Directions to ${c.name}`}>
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M3 11l19-9-9 19-2-8-8-2z" />
-              </Svg>
-              <Text style={styles.driveBtnText}>Drive</Text>
-            </Pressable>
-          </View>
-        ))}
+            ))}
+          </Glass>
+        )}
       </ScrollView>
-    </View>
+    </FrostedCanvas>
   );
 }
 
-const CARD_SHADOW = { shadowColor: colors.ink, shadowOpacity: 0.12, shadowOffset: { width: 0, height: 14 }, shadowRadius: 30, elevation: 5 };
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40 },
+  scroll: { paddingHorizontal: sizes.screenHPad, paddingTop: space.label, paddingBottom: space.major },
 
-  searchBar: { height: 52, backgroundColor: colors.surface, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16, marginBottom: 16, ...CARD_SHADOW, shadowOpacity: 0.1 },
-  searchInput: { flex: 1, fontSize: 14, color: colors.ink, outlineStyle: 'none' as unknown as undefined },
+  search: { marginBottom: space.row },
+  searchInner: { height: 50, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 20 },
+  searchInput: {
+    flex: 1,
+    fontFamily: font.body,
+    fontSize: 15,
+    color: colors.ink,
+    outlineStyle: 'none' as unknown as undefined,
+  },
 
-  mapPanel: { height: MAP_HEIGHT, borderRadius: 24, overflow: 'hidden', marginBottom: 16, backgroundColor: '#EAEFF5', ...CARD_SHADOW },
-  recenterBtn: { position: 'absolute', right: 14, bottom: 14, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', ...CARD_SHADOW, shadowOpacity: 0.18 },
-  locHint: { fontSize: 12.5, color: colors.muted, marginBottom: 16, marginTop: -2 },
+  // Opaque map tiles, so a rim + radius stands in for the glass treatment.
+  mapPanel: {
+    height: MAP_HEIGHT,
+    borderRadius: radius.glass,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.rim,
+    backgroundColor: colors.bgDeep,
+    marginBottom: space.row,
+  },
+  recenterBtn: { position: 'absolute', right: 14, bottom: 14 },
+  recenterGlass: { width: sizes.hit, height: sizes.hit },
+  recenterInner: { width: sizes.hit - 2, height: sizes.hit - 2, alignItems: 'center', justifyContent: 'center' },
 
-  sectionTitle: { fontFamily: font.heading, fontSize: 18, color: colors.ink, marginBottom: 14 },
-  empty: { fontSize: 13.5, color: colors.muted, marginBottom: 14 },
+  notice: { marginBottom: space.section },
+  listLabel: { marginBottom: space.labelWide },
+  empty: { color: colors.body },
 
-  clinicCard: { backgroundColor: colors.surface, borderRadius: 20, padding: 14, marginBottom: 14, ...CARD_SHADOW, shadowOpacity: 0.1 },
-  clinicMain: { flexDirection: 'row', gap: 14 },
-  clinicAvatar: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  clinicAvatarText: { fontFamily: font.headingXl, fontSize: 22, color: colors.primary },
-  clinicInfo: { flex: 1, minWidth: 0 },
-  clinicHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  clinicName: { flex: 1, fontFamily: font.heading, fontSize: 16, color: colors.ink },
-  clinicRating: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  clinicRatingText: { fontSize: 12.5, fontWeight: '700', color: colors.ink },
-  clinicSpec: { fontSize: 12.5, color: '#5B6070', marginTop: 4, marginBottom: 6 },
-  clinicMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 4 },
-  clinicHospital: { flex: 1, fontSize: 11.5, color: '#5B6070' },
-  clinicDistance: { fontSize: 11.5, color: colors.muted },
+  row: { paddingVertical: space.row },
+  rowRule: { marginHorizontal: -space.glass },
+  rowMain: { flexDirection: 'row', gap: 13 },
+  rowPressed: { opacity: 0.75 },
+  rowInfo: { flex: 1, minWidth: 0 },
+  rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowName: { flex: 1 },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  ratingText: { color: colors.ink },
+  rowSpec: { marginTop: 4 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 4 },
+  metaText: { flex: 1, fontSize: 12 },
 
-  driveBtn: { marginTop: 12, height: 42, borderRadius: 12, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  driveBtnText: { color: '#fff', fontSize: 13.5, fontWeight: '700' },
+  driveBtn: { marginTop: 12 },
 });

@@ -29,3 +29,6 @@ app/.env
 app/android/
 app/ios/
 app/node_modules/
+
+# Local gateway secrets (Groq/Gemini keys) — never commit
+gateway/.env

@@ -92,10 +92,8 @@ export default function ReportAnalysisScreen() {
         </Glass>
 
         <SectionLabel style={styles.sectionTop}>Recommendation</SectionLabel>
-        <Glass level="soft">
-          <View style={styles.pad}>
-            <BodyText>{result.recommendation}</BodyText>
-          </View>
+        <Glass level="soft" padding={space.glass}>
+          <BodyText>{result.recommendation}</BodyText>
         </Glass>
 
         <AiDisclaimer lang="en" />

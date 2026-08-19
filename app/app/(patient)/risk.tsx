@@ -9,11 +9,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,10 +28,11 @@ import {
   MetricBlock,
   SafetyNote,
   SectionLabel,
+  SelectChip,
 } from '@/components/frosted';
 import { useRiskApi, type RiskFeatures, type RiskResult } from '@/api/risk';
 import { riskForms, riskFormFor, type RiskDisease } from '@/data/risk-forms';
-import { colors, font, radius, sizes, space } from '@/theme/tokens';
+import { colors, sizes, space } from '@/theme/tokens';
 
 const LEVEL_LABEL: Record<RiskResult['level'], string> = {
   low: 'Low risk',
@@ -102,28 +101,20 @@ export default function RiskScreenerScreen() {
       <ScreenHeader title="Risk Screener" />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Disease tabs — selected is an ink fill with white text (§1 rule 3). */}
+        {/* Disease tabs — <SelectChip>: ink when selected (§1 rule 3). */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.tabScroll}
           contentContainerStyle={styles.tabScrollInner}>
-          {riskForms.map((f) => {
-            const active = f.disease === disease;
-            return (
-              <Pressable
-                key={f.disease}
-                onPress={() => selectDisease(f.disease)}
-                accessibilityRole="button"
-                accessibilityLabel={f.label}
-                accessibilityState={{ selected: active }}
-                style={[styles.tab, active ? styles.tabActive : styles.tabIdle]}>
-                <Text style={[styles.tabText, { color: active ? '#fff' : colors.ink }]}>
-                  {f.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {riskForms.map((f) => (
+            <SelectChip
+              key={f.disease}
+              label={f.label}
+              selected={f.disease === disease}
+              onPress={() => selectDisease(f.disease)}
+            />
+          ))}
         </ScrollView>
 
         <SectionLabel>{form.title}</SectionLabel>
@@ -224,16 +215,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: sizes.screenHPad, paddingTop: 6, paddingBottom: 56 },
 
   tabScroll: { marginHorizontal: -sizes.screenHPad, marginBottom: space.section },
-  tabScrollInner: { paddingHorizontal: sizes.screenHPad, gap: 9 },
-  tab: {
-    minHeight: sizes.hit,
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    borderRadius: radius.pill,
-  },
-  tabActive: { backgroundColor: colors.ink },
-  tabIdle: { backgroundColor: 'rgba(255,255,255,0.5)', borderWidth: 1, borderColor: colors.rim },
-  tabText: { fontFamily: font.bodyMed, fontSize: 14 },
+  tabScrollInner: { paddingHorizontal: sizes.screenHPad, gap: 9, alignItems: 'center' },
 
   formHint: { color: colors.body, marginBottom: space.labelWide },
 

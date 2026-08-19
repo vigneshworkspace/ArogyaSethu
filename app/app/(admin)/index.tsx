@@ -102,13 +102,15 @@ export default function AdminHome() {
     : 1;
   const maxLevel = stats ? Math.max(1, ...LEVELS.map((l) => stats.triageLevels[l])) : 1;
 
+  // Same inset handling as the other portal roots: the canvas clears the status
+  // bar, so the offline banner sits below it rather than under it.
   return (
-    <FrostedCanvas>
+    <FrostedCanvas style={{ paddingTop: insets.top }}>
       <OfflineBanner />
       <ScrollView
         contentContainerStyle={[
           styles.inner,
-          { paddingTop: insets.top + 20, paddingBottom: insets.bottom + sizes.tabBarHeight + 48 },
+          { paddingTop: 20, paddingBottom: insets.bottom + sizes.tabBarHeight + 48 },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}

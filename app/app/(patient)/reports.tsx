@@ -1,16 +1,35 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+// "Check my Report" — the patient's OWN report documents plus the entry point
+// into the demo analysis engine. Frosted Care: the 40px title is the screen's one
+// oversized element; the drop zone is the only earned glass in the steady state.
+//
+// NO BACKEND EXISTS for patient-uploaded documents. `backend/clinical/urls.py`
+// exposes health-records / medications / allergies / lab-results / appointments /
+// pain-reports (+ triage-sessions, xray-screenings) and nothing else, no model in
+// the project declares a FileField, and XrayScreening documents that image bytes
+// deliberately never leave the device. So this list is LOCAL-ONLY metadata kept
+// through src/lib/persist.ts — localStorage on web, in-memory elsewhere, i.e. on
+// device it lives for the session only. The copy on screen must keep saying so:
+// nothing here is uploaded, transmitted or encrypted in transit.
+//
+// Consequently there is nothing to fetch: no loading, stale-cache or offline
+// branch belongs on this screen (an earlier version wrapped readWithCache around
+// a local constant, which made all three unreachable). The failures that CAN
+// happen — a denied/failing picker and an invalid link — surface in a visible
+// <SafetyNote>, never silently.
+import React, { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import Svg, { Path, Circle, Text as SvgText } from 'react-native-svg';
-import { uploadedFiles, type UploadedFile } from '../../src/data/patient-mock-screens';
+import Svg, { Circle, Path } from 'react-native-svg';
+
 import { PortalTabBar } from '@/components/PortalTabBar';
 import { patientTabs } from '@/components/patientTabs';
-import { StaleBanner } from '@/components/StaleBanner';
 import {
   BodyText,
   CardTitle,
+  Field,
   FrostedCanvas,
   GhostButton,
   Glass,
@@ -21,99 +40,183 @@ import {
   SafetyNote,
   SectionLabel,
 } from '@/components/frosted';
-import { ENV } from '@/config/env';
-import { OfflineNoCacheError, readWithCache } from '@/sync/readThrough';
-import { useIsOnline } from '@/sync/useConnectivity';
+import { getJson, setJson } from '@/lib/persist';
 import { colors, font, radius, sizes, space } from '@/theme/tokens';
 
-// Cache key for the patient's uploaded-reports list (Task 1). Kept local since
-// this list is not part of the shared cacheKeys scope.
-const REPORTS_CACHE_KEY = 'reports:uploaded';
+/** Local store key for the patient's own report list (device-only, see above). */
+const STORE_KEY = 'patient:reports';
+
+/**
+ * One document the patient added: either a picked image (`file`, with a local
+ * `uri`) or a pasted link (`link`, with a remote URL). `sizeLabel` is null when
+ * the platform did not report a byte count — shown as "Size unknown" rather than
+ * guessed at.
+ */
+type StoredReport = {
+  id: string;
+  name: string;
+  uri: string;
+  kind: 'file' | 'link';
+  sizeLabel: string | null;
+  addedAt: string;
+};
+
+/** Reject anything that is not a well-formed record (hand-edited web storage). */
+function isStoredReport(v: unknown): v is StoredReport {
+  if (typeof v !== 'object' || v === null) return false;
+  const r = v as Record<string, unknown>;
+  return (
+    typeof r.id === 'string' &&
+    typeof r.name === 'string' &&
+    typeof r.uri === 'string' &&
+    (r.kind === 'file' || r.kind === 'link') &&
+    (r.sizeLabel === null || typeof r.sizeLabel === 'string') &&
+    typeof r.addedAt === 'string'
+  );
+}
+
+function readStore(): StoredReport[] {
+  const raw = getJson<unknown>(STORE_KEY, []);
+  return Array.isArray(raw) ? raw.filter(isStoredReport) : [];
+}
+
+/** Honest size label: real units, no rounding a 200KB file up to "1MB". */
+function formatSize(bytes: number | undefined): string | null {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return null;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Last non-empty path segment of a URL, for a human-readable row title. */
+function nameFromUrl(url: string): string {
+  const path = url.split('#')[0].split('?')[0];
+  const last = path.split('/').filter(Boolean).pop();
+  if (!last) return url;
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
 
 export default function ReportsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  // Demo returns canned data regardless of the device network, so treat it as
-  // "online with data" for both the cache read and action-gating.
-  const connectivityOnline = useIsOnline();
-  const isOnline = ENV.DEMO_BYPASS || connectivityOnline;
-  // Analysis needs a connection AND at least one uploaded report.
-  // (files declared below; canAnalyse derived after it.)
+  // persist.ts is synchronous, so the first render already has the real list —
+  // there is no loading state to show.
+  const [reports, setReports] = useState<StoredReport[]>(readStore);
+  const [activeTab, setActiveTab] = useState<'analyse' | 'my'>('analyse');
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
 
-  const [activeTab, setActiveTab] = useState('analyse');
-  const [files, setFiles] = useState<UploadedFile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
-  const [fromCache, setFromCache] = useState(false);
-  const [noCache, setNoCache] = useState(false); // offline + nothing cached yet
-  const canAnalyse = isOnline && files.length > 0;
-
-  // Read-through cache: the last successful reports payload is persisted and
-  // shown immediately on next load; offline falls back to the cached copy with
-  // a stale banner (or a cold-cache notice when nothing is saved).
-  const load = useCallback(async () => {
-    setLoading(true);
-    setNoCache(false);
-    try {
-      const res = await readWithCache<UploadedFile[]>(REPORTS_CACHE_KEY, async () => uploadedFiles);
-      setFiles(res.data);
-      setFetchedAt(res.fetchedAt);
-      setFromCache(res.fromCache);
-    } catch (e) {
-      if (e instanceof OfflineNoCacheError) {
-        setFiles([]);
-        setFromCache(false);
-        setNoCache(true);
-      }
-      // Any other (unexpected) error leaves the current list untouched.
-    } finally {
-      setLoading(false);
-    }
+  const save = useCallback((next: StoredReport[]) => {
+    setReports(next);
+    setJson(STORE_KEY, next);
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const confirmAdded = (r: StoredReport) =>
+    router.push({
+      pathname: '/(patient)/reports-uploaded',
+      params: { name: r.name, uri: r.uri, kind: r.kind, size: r.sizeLabel ?? '' },
+    });
 
   const pickReport = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ quality: 1 });
-    const asset = res.canceled ? undefined : res.assets?.[0];
-    if (!asset) return;
-    const name = asset.fileName ?? asset.uri.split('/').pop() ?? 'report';
-    const bytes = (asset as { fileSize?: number }).fileSize;
-    const size = bytes ? `${Math.max(1, Math.round(bytes / 1024 / 1024))}MB` : 'Uploaded';
-    setFiles((prev) => [{ name, size }, ...prev]);
-    router.push('/(patient)/reports-uploaded'); // design "Uploaded" confirmation
+    if (picking) return;
+    setPicking(true);
+    setError(null);
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError('Arogya Sethu needs access to your photos to add a report. Enable it in your device settings, then try again.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({ quality: 1 });
+      if (res.canceled) return;
+      const asset = res.assets?.[0];
+      if (!asset) {
+        setError('That file could not be read. Try picking it again.');
+        return;
+      }
+      const record: StoredReport = {
+        id: `${Date.now()}-${reports.length}`,
+        name: asset.fileName ?? asset.uri.split('/').pop() ?? 'report',
+        uri: asset.uri,
+        kind: 'file',
+        sizeLabel: formatSize(asset.fileSize),
+        addedAt: new Date().toISOString(),
+      };
+      save([record, ...reports]);
+      confirmAdded(record);
+    } catch {
+      setError('Could not open your photo library. Try again.');
+    } finally {
+      setPicking(false);
+    }
   };
 
-  const removeFile = (index: number) => setFiles((prev) => prev.filter((_, i) => i !== index));
-  const analyseFile = (f: UploadedFile) =>
-    router.push({ pathname: '/(patient)/reports-analysis', params: { name: f.name } });
+  const addLink = () => {
+    const raw = url.trim();
+    setError(null);
+    if (!raw) {
+      setError('Paste a link to your report first.');
+      return;
+    }
+    if (!/^https?:\/\/\S+$/i.test(raw)) {
+      setError('That is not a valid link — it has to start with http:// or https://');
+      return;
+    }
+    const record: StoredReport = {
+      id: `${Date.now()}-${reports.length}`,
+      name: nameFromUrl(raw),
+      uri: raw,
+      kind: 'link',
+      sizeLabel: null,
+      addedAt: new Date().toISOString(),
+    };
+    save([record, ...reports]);
+    setUrl('');
+    confirmAdded(record);
+  };
 
-  const renderFile = (f: UploadedFile, i: number) => (
-    <View key={i}>
+  const removeReport = (id: string) => save(reports.filter((r) => r.id !== id));
+
+  // The analysis engine (src/data/report-analysis.ts) runs on-device off the file
+  // name, so it needs no connection — only a report to name.
+  const analyseReport = (r: StoredReport) =>
+    router.push({ pathname: '/(patient)/reports-analysis', params: { name: r.name } });
+
+  const renderReport = (r: StoredReport, i: number) => (
+    <View key={r.id}>
       {i > 0 ? <Hairline soft /> : null}
       <View style={styles.fileRow}>
         <View style={styles.fileIconBadge}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-            <Path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <Path d="M14 2v6h6"/>
-            <SvgText x="7" y="19" fontSize="6" fill={colors.ink} stroke="none" fontFamily="sans-serif" fontWeight="700">PDF</SvgText>
-          </Svg>
+          {r.kind === 'file' ? (
+            // The picked image is its own thumbnail — no invented document glyph.
+            <Image source={{ uri: r.uri }} style={styles.thumb} contentFit="cover" transition={0} />
+          ) : (
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" />
+              <Path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" />
+            </Svg>
+          )}
         </View>
         <View style={styles.fileInfo}>
-          <BodyText medium numberOfLines={1}>{f.name}</BodyText>
-          <Meta>{f.size}</Meta>
+          <BodyText medium numberOfLines={1}>{r.name}</BodyText>
+          <Meta numberOfLines={1}>
+            {r.kind === 'link' ? 'Link' : (r.sizeLabel ?? 'Size unknown')}
+          </Meta>
         </View>
         <View style={styles.fileActions}>
-          <Pressable style={styles.fileActionButton} onPress={() => analyseFile(f)} accessibilityRole="button" accessibilityLabel={`Analyse ${f.name}`}>
+          <Pressable style={styles.fileActionButton} onPress={() => analyseReport(r)} accessibilityRole="button" accessibilityLabel={`Analyse ${r.name}`}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
               <Circle cx={11} cy={11} r={7}/>
               <Path d="m20 20-3-3M9 11h4M11 9v4"/>
             </Svg>
           </Pressable>
-          <Pressable style={styles.fileActionButton} onPress={() => removeFile(i)} accessibilityRole="button" accessibilityLabel={`Remove ${f.name}`}>
+          <Pressable style={styles.fileActionButton} onPress={() => removeReport(r.id)} accessibilityRole="button" accessibilityLabel={`Remove ${r.name}`}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>
             </Svg>
@@ -153,22 +256,16 @@ export default function ReportsScreen() {
           })}
         </View>
 
-        {/* Serving saved reports because the live fetch failed / device offline. */}
-        {fromCache && fetchedAt ? <StaleBanner fetchedAt={fetchedAt} /> : null}
-        {noCache ? (
-          <SafetyNote style={styles.block}>
-            You&apos;re offline and no saved reports are available.
-          </SafetyNote>
-        ) : null}
+        {error ? <SafetyNote style={styles.block}>{error}</SafetyNote> : null}
 
-        {loading ? (
-          <ActivityIndicator style={styles.spinner} size="large" color={colors.accent} />
-        ) : activeTab === 'analyse' ? (
+        {activeTab === 'analyse' ? (
           <>
             <Pressable
               onPress={pickReport}
+              disabled={picking}
               accessibilityRole="button"
-              accessibilityLabel="Upload your reports"
+              accessibilityLabel="Add a report from your photos"
+              accessibilityState={{ disabled: picking }}
               style={styles.dropzoneWrap}>
               <Glass level="soft">
                 <View style={styles.dropzone}>
@@ -177,8 +274,11 @@ export default function ReportsScreen() {
                       <Path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>
                     </Svg>
                   </View>
-                  <CardTitle small>Upload your reports</CardTitle>
-                  <Meta style={styles.dropzoneCaption}>Supports jpg, pdf, png (Max. file size - 15MB)</Meta>
+                  <CardTitle small>{picking ? 'Opening your photos…' : 'Add a report'}</CardTitle>
+                  {/* Only expo-image-picker is wired, so only images can be
+                      chosen — never advertise PDF picking or a size limit that
+                      nothing enforces. */}
+                  <Meta style={styles.dropzoneCaption}>Pick a photo or scan of your report (jpg, png, heic)</Meta>
                 </View>
               </Glass>
             </Pressable>
@@ -190,46 +290,70 @@ export default function ReportsScreen() {
             </View>
 
             <View style={styles.pasteUrlRow}>
-              <Meta style={styles.pasteUrlPlaceholder}>Paste a URL</Meta>
-              <GhostButton label="Upload" disabled style={styles.pasteUrlButton} />
+              <Field
+                value={url}
+                onChangeText={setUrl}
+                placeholder="Paste a link to your report"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                returnKeyType="done"
+                onSubmitEditing={addLink}
+                accessibilityLabel="Report link"
+                style={styles.pasteUrlField}
+              />
+              <GhostButton
+                label="Add"
+                onPress={addLink}
+                accessibilityLabel="Add report link"
+                style={styles.pasteUrlButton}
+              />
             </View>
 
             <View style={styles.uploadedSectionHeader}>
-              <SectionLabel style={styles.uploadedSectionTitle}>Uploaded Reports</SectionLabel>
-              <Meta>{files.length} items</Meta>
+              <SectionLabel style={styles.uploadedSectionTitle}>Added reports</SectionLabel>
+              <Meta>{reports.length === 1 ? '1 item' : `${reports.length} items`}</Meta>
             </View>
 
-            <View style={styles.fileList}>{files.map(renderFile)}</View>
-
-            <SafetyNote>
-              Reports are encrypted end-to-end and never shared with third parties
-            </SafetyNote>
+            <View style={styles.fileList}>
+              {reports.length === 0 ? (
+                <Meta>No reports yet.</Meta>
+              ) : (
+                reports.map(renderReport)
+              )}
+            </View>
           </>
         ) : (
           <View style={styles.fileList}>
-            {files.length === 0 ? (
-              <Meta>No reports yet. Upload one from the Analyse Reports tab.</Meta>
+            {reports.length === 0 ? (
+              <Meta>No reports yet. Add one from the Analyse Reports tab.</Meta>
             ) : (
-              files.map(renderFile)
+              reports.map(renderReport)
             )}
           </View>
         )}
+
+        {/* Both tabs list the same device-only records, so the disclosure belongs
+            to the screen, not to one tab. */}
+        <SafetyNote>
+          Reports you add stay on this device. Arogya Sethu has no report upload service yet, so nothing is sent to a server or shared with anyone.
+        </SafetyNote>
       </ScrollView>
 
-      {/* Bottom Button — lifted above the floating tab bar. Analysis needs the
-          network (disabled offline) and at least one uploaded report. */}
+      {/* Bottom Button — lifted above the floating tab bar. On-device analysis,
+          so the only precondition is having a report to analyse. */}
       <View style={styles.bottomSection}>
         <InkButton
           label="Analyse Report"
-          onPress={() => canAnalyse && analyseFile(files[0])}
-          disabled={!canAnalyse}
+          onPress={() => reports.length > 0 && analyseReport(reports[0])}
+          disabled={reports.length === 0}
           accessibilityLabel="Analyse Report"
         />
-        {!isOnline ? (
-          <Meta style={styles.analyseHint}>Analysis needs an internet connection.</Meta>
-        ) : files.length === 0 ? (
-          <Meta style={styles.analyseHint}>Upload a report above to analyse it.</Meta>
-        ) : null}
+        <Meta style={styles.analyseHint}>
+          {reports.length === 0
+            ? 'Add a report above to analyse it.'
+            : 'Analyses your most recent report with a demo engine.'}
+        </Meta>
       </View>
 
       <PortalTabBar items={patientTabs} />
@@ -251,7 +375,6 @@ const styles = StyleSheet.create({
   tabTrackActive: { backgroundColor: colors.ink },
 
   block: { marginBottom: space.label },
-  spinner: { marginTop: 40 },
 
   dropzoneWrap: { marginBottom: space.section },
   dropzone: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: space.glass, gap: 8 },
@@ -271,20 +394,8 @@ const styles = StyleSheet.create({
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: space.section },
   orLine: { flex: 1 },
 
-  pasteUrlRow: {
-    minHeight: 58,
-    borderWidth: 1,
-    borderColor: colors.rim,
-    backgroundColor: 'rgba(255,255,255,0.5)',
-    borderRadius: radius.button,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 16,
-    paddingRight: 7,
-    gap: 10,
-    marginBottom: space.major,
-  },
-  pasteUrlPlaceholder: { flex: 1, color: colors.muted },
+  pasteUrlRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.major },
+  pasteUrlField: { flex: 1 },
   pasteUrlButton: { paddingHorizontal: 20 },
 
   uploadedSectionHeader: {
@@ -306,7 +417,9 @@ const styles = StyleSheet.create({
     borderColor: colors.rim,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  thumb: { width: '100%', height: '100%' },
   fileInfo: { flex: 1, minWidth: 0 },
   fileActions: { flexDirection: 'row', gap: 8 },
   fileActionButton: {

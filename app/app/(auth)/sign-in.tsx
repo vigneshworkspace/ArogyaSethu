@@ -174,10 +174,10 @@ const styles = StyleSheet.create({
   brandMuted: { color: colors.muted },
   title: { marginTop: space.label, marginBottom: space.section },
 
-  labelRow: { marginTop: 18 },
-  note: { marginTop: 18 },
+  labelRow: { marginTop: space.labelWide },
+  note: { marginTop: space.labelWide },
   submit: { marginTop: space.glass },
-  orRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 18 },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: space.labelWide },
   orLine: { flex: 1 },
 
   footer: {

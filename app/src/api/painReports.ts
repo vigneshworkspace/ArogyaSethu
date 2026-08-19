@@ -1,26 +1,40 @@
 // Pain-report client for the points marked on the 3D body (Pain Area screen).
 //
 // POST /api/pain-reports/ with {"points": [...], "note": ""} → 201. Contract
-// frozen (§11.1); coords only, never the GLB model or a screenshot.
-// usePainReportsApi() goes through useDjangoApi().request, so it inherits the
-// DEMO_BYPASS short-circuit (see src/api/demoData.ts) and works offline in demo.
+// frozen (§11.1); coords only, never the GLB model or a screenshot. The endpoint
+// is real (backend/clinical/views.py PainReportViewSet) and stamps
+// `user=request.user` on create, so a bearer is MANDATORY — an unauthenticated
+// POST is a permanent 401, never a saved report.
+// usePainReportsApi() goes through useDjangoApi().request, so it inherits both
+// the bearer and the DEMO_BYPASS short-circuit (see src/api/demoData.ts).
 //
 // persistPainReport() is the offline-capable path triage uses on conclusion: it
 // mirrors persistTriageSession() in src/sync/outbox.ts exactly — same
-// deliver-or-durably-queue contract, same "2xx or 409 means the server has it"
-// rule, same dedupe-by-key so a retry can never stack duplicates. The queue
-// lives here rather than in sync/outbox.ts because that module's row type is
-// triage-specific; flushPainReports() is called next to its flush() from the
-// app-init effect in app/_layout.tsx.
+// deliver-or-durably-queue contract, same `postQueued` transport (so both send
+// the same Authorization header), same dedupe-by-key so a retry can never stack
+// duplicates, same attempt cap / dead-letter so a doomed row cannot loop.
+// The queue lives here rather than in sync/outbox.ts because that module's row
+// type is triage-specific; flushPainReports() is called next to its flush() from
+// the app-init effect in app/_layout.tsx.
+//
+// Import direction is one-way: sync/outbox.ts imports the counters + subscriber
+// below so Settings' single "unsynced" figure covers pain rows too. This module
+// must therefore NEVER import from sync/outbox.ts (that would be a cycle).
+//
+// TODO(job): persistPainReport() has no caller yet — the triage screen still
+// drops the marked points via clearPendingPain() on conclusion. Until that call
+// site lands, flushPainReports() legitimately flushes an empty queue.
 import { useCallback } from 'react';
 
-import { ENV } from '@/config/env';
 import { getJson, setJson } from '@/lib/persist';
 import type { AttachedPainPoint } from '@/triage/painAttachment';
-import { useDjangoApi } from './django';
+import { postQueued, useDjangoApi, type TokenGetter } from './django';
 
 const QUEUE_KEY = 'outbox:pain-reports';
 const PAIN_ENDPOINT = '/api/pain-reports/';
+
+/** Give up on a row after this many failed deliveries (see OutboxRow.dead). */
+const MAX_ATTEMPTS = 8;
 
 /** camelCase wire body for POST /api/pain-reports/. */
 export interface PainReportBody {
@@ -36,6 +50,12 @@ interface PainOutboxRow {
   payload: PainReportBody;
   attempts: number;
   createdAt: string;
+  /** Delivery abandoned (cap hit, or the server rejected the payload). Skipped
+   *  by flushPainReports() forever; revived by retryFailedPainReports(). Still
+   *  counted as unsynced — an abandoned row must never look like a success. */
+  dead?: boolean;
+  /** Last status seen (0 = the request never reached the server). */
+  lastStatus?: number;
 }
 
 export function usePainReportsApi() {
@@ -55,33 +75,58 @@ export function usePainReportsApi() {
 
 // ---- Offline queue (mirrors src/sync/outbox.ts) -----------------------------
 
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+/** Subscribe to pain-queue mutations. sync/outbox.ts chains its own subscribers
+ *  onto this so the Settings counter reacts to pain rows as well. */
+export function subscribePainOutbox(cb: Listener): () => void {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+
 function readQueue(): PainOutboxRow[] {
   return getJson<PainOutboxRow[]>(QUEUE_KEY, []);
 }
 
 function writeQueue(rows: PainOutboxRow[]): void {
   setJson<PainOutboxRow[]>(QUEUE_KEY, rows);
+  listeners.forEach((l) => {
+    try {
+      l();
+    } catch {
+      /* a bad subscriber must never break the queue */
+    }
+  });
 }
 
-/** Number of pain reports still waiting to sync. */
+/** Number of pain reports still waiting to sync (dead-lettered rows included —
+ *  they are unsynced, and hiding them would fake a success). */
 export async function getUnsyncedPainCount(): Promise<number> {
   return readQueue().length;
 }
 
-async function postRow(row: PainOutboxRow): Promise<boolean> {
-  // Demo mode: no live backend — treat as delivered so the queue stays empty.
-  if (ENV.DEMO_BYPASS) return true;
-  try {
-    const res = await fetch(`${ENV.DJANGO_URL}${row.endpoint}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(row.payload),
-    });
-    // 2xx (created/idempotent update) or 409 (duplicate) → server has it (§14).
-    return res.ok || res.status === 409;
-  } catch {
-    return false;
-  }
+/** Of those, how many delivery has been abandoned on (needs a manual Retry). */
+export async function getDeadPainCount(): Promise<number> {
+  return readQueue().filter((r) => r.dead === true).length;
+}
+
+/** Apply one failed attempt to a row: count it, remember why, retire it once
+ *  the cap is hit or the server rejected the payload outright. */
+function settleFailure(
+  row: PainOutboxRow,
+  outcome: 'retry' | 'rejected',
+  status: number,
+): PainOutboxRow {
+  const attempts = row.attempts + 1;
+  return {
+    ...row,
+    attempts,
+    lastStatus: status,
+    dead: outcome === 'rejected' || attempts >= MAX_ATTEMPTS,
+  };
 }
 
 /**
@@ -89,11 +134,15 @@ async function postRow(row: PainOutboxRow): Promise<boolean> {
  * (or in demo), rejects when it had to be queued for later sync — so the screen
  * can keep the points and show the same "not saved yet — retry" affordance it
  * already shows for the session itself. Idempotent per `sessionUuid`.
+ *
+ * Pass `getToken` (Clerk, `backend` template) or the POST goes out with no
+ * bearer and Django answers 401 — i.e. it can only ever queue.
  */
 export async function persistPainReport(
   sessionUuid: string,
   points: AttachedPainPoint[],
   note = '',
+  getToken?: TokenGetter,
 ): Promise<void> {
   const row: PainOutboxRow = {
     id: `${sessionUuid}:${Date.now()}`,
@@ -104,29 +153,45 @@ export async function persistPainReport(
     createdAt: new Date().toISOString(),
   };
 
-  const delivered = await postRow(row);
+  const { outcome, status } = await postQueued(row.endpoint, row.payload, getToken);
   const current = readQueue();
   // Drop any earlier queued attempt for this same session (dedupe by uuid).
   const withoutThis = current.filter((r) => r.sessionUuid !== row.sessionUuid);
 
-  if (delivered) {
+  if (outcome === 'delivered') {
     if (withoutThis.length !== current.length) writeQueue(withoutThis);
     return;
   }
 
-  writeQueue([...withoutThis, { ...row, attempts: 1 }]);
-  throw new Error('pain report queued for later sync');
+  writeQueue([...withoutThis, settleFailure(row, outcome, status)]);
+  throw new Error(`pain report queued for later sync (status ${status})`);
 }
 
-/** Attempt to deliver every queued row; keeps (and increments) the ones that fail. */
-export async function flushPainReports(): Promise<void> {
+/** Attempt to deliver every live queued row; keeps (and counts) the ones that
+ *  fail, and leaves dead-lettered rows untouched so they cannot loop. */
+export async function flushPainReports(getToken?: TokenGetter): Promise<void> {
   const rows = readQueue();
-  if (rows.length === 0) return;
-  const remaining: PainOutboxRow[] = [];
+  if (rows.every((r) => r.dead === true)) return; // nothing worth attempting
+  const next: PainOutboxRow[] = [];
   for (const row of rows) {
+    if (row.dead === true) {
+      next.push(row);
+      continue;
+    }
     // eslint-disable-next-line no-await-in-loop -- sequential keeps ordering/idempotency simple
-    const ok = await postRow(row);
-    if (!ok) remaining.push({ ...row, attempts: row.attempts + 1 });
+    const { outcome, status } = await postQueued(row.endpoint, row.payload, getToken);
+    if (outcome === 'delivered') continue;
+    next.push(settleFailure(row, outcome, status));
   }
-  writeQueue(remaining);
+  writeQueue(next);
+}
+
+/** Reset attempt counters (reviving dead-lettered rows) and re-flush. Driven by
+ *  the Settings "Retry" button via sync/outbox.ts retryFailed(). */
+export async function retryFailedPainReports(getToken?: TokenGetter): Promise<void> {
+  const rows = readQueue();
+  if (rows.length > 0) {
+    writeQueue(rows.map((r) => ({ ...r, attempts: 0, dead: false })));
+  }
+  await flushPainReports(getToken);
 }

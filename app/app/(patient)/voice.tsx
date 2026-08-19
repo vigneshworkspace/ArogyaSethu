@@ -173,10 +173,11 @@ export default function VoiceScreen() {
         <ScreenHeader title="" />
         <View style={styles.centerFill}>
           <Greeting>{t(LANG, 'voice.title')}</Greeting>
+          {/* Ink spinner, matching every other loading state in the app. */}
           <ActivityIndicator
             testID="voice-connecting"
             size="large"
-            color={colors.accent}
+            color={colors.ink}
             style={styles.block}
           />
           <Meta>{t(LANG, 'voice.connecting')}</Meta>

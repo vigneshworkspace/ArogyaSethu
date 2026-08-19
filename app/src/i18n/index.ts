@@ -1,10 +1,13 @@
 // Minimal i18n module for the triage flow (§15).
 //
-// Job 1 left app/src/i18n/ empty (only .gitkeep), so this ships the module
-// skeleton: English (source strings, §6) + Hindi fully translated, with the
-// remaining 11 languages falling back to English via t(). Job 9/i18n owner
-// backfills bn/te/mr/ta/ur/gu/kn/or/ml/pa/as — this file is the contract they
-// extend (add a key to `en`, translate per language; t() never renders undefined).
+// `en` holds the source strings (§6). bn/te/mr/ta/ur/gu/kn/or/ml/pa/as have all
+// been backfilled in full. CONVENTION: add a key to `en`, then translate it into
+// every other language object — t() falls back to English rather than rendering
+// undefined, so a missing key is silent, not loud.
+//
+// KNOWN GAP: `hi` predates the models/consent/xray/cough/offline/voice key
+// blocks and the backfill pass skipped it, so Hindi still falls back to English
+// for those (~45 keys). The triage.* and admin.* blocks are complete in hi.
 //
 // Pure TypeScript, no react-native imports.
 
@@ -92,7 +95,6 @@ const en: Dict = {
   'xray.shoot': 'Take photo',
   'xray.analyze': 'Analyze',
   'xray.save': 'Save result to record',
-  'xray.saveUnavailable': 'Saving not available yet',
   'xray.readError': 'Could not read image, pick another.',
   'xray.result': 'Screening Result',
   'xray.permissionDenied': 'Camera/photos permission denied — enable it in Settings.',
@@ -190,6 +192,12 @@ const hi: Dict = {
   'triage.saveRetry': 'सहेजने के लिए पुनः प्रयास हेतु टैप करें',
   'triage.title': 'मेरे लक्षण जांचें',
   'triage.selfCareNote': 'आप शायद अभी इसे घर पर संभाल सकते हैं।',
+  // Aliases of keys hi already carries under another name — `hi` predates these
+  // and the backfill pass skipped it, so Hindi silently fell back to English on
+  // the DEMO badge and the AI disclaimer. Same strings, no new translation.
+  'triage.connectForFull': 'पूर्ण विश्लेषण के लिए इंटरनेट से कनेक्ट करें।',
+  demoBadge: 'डेमो मोड — मॉडल स्थापित नहीं है',
+  'disclaimer.ai': 'यह मार्गदर्शन है, निदान नहीं — कृपया डॉक्टर से परामर्श करें।',
 
   // Job 6 — admin portal (Hindi). Remaining 11 languages fall back to English.
   'admin.statsTitle': 'व्यवस्थापक डैशबोर्ड',
@@ -278,7 +286,6 @@ const bn: Dict = {
   'xray.shoot': 'ছবি তুলুন',
   'xray.analyze': 'বিশ্লেষণ করুন',
   'xray.save': 'ফলাফল রেকর্ডে সংরক্ষণ করুন',
-  'xray.saveUnavailable': 'সংরক্ষণ এখনও উপলব্ধ নয়',
   'xray.readError': 'ছবি পড়া যায়নি, অন্য একটি নির্বাচন করুন।',
   'xray.result': 'স্ক্রিনিং ফলাফল',
   'xray.permissionDenied': 'ক্যামেরা/ফটো অনুমতি অস্বীকৃত — সেটিংসে এটি সক্রিয় করুন।',
@@ -397,7 +404,6 @@ const te: Dict = {
   'xray.shoot': 'ఫోటో తీయండి',
   'xray.analyze': 'విశ్లేషించు',
   'xray.save': 'ఫలితాన్ని రికార్డులో సేవ్ చేయండి',
-  'xray.saveUnavailable': 'సేవ్ చేయడం ఇంకా అందుబాటులో లేదు',
   'xray.readError': 'చిత్రాన్ని చదవలేకపోయాము, మరొకటి ఎంచుకోండి.',
   'xray.result': 'స్క్రీనింగ్ ఫలితం',
   'xray.permissionDenied': 'కెమెరా/ఫోటోల అనుమతి నిరాకరించబడింది — సెట్టింగ్‌లలో దీన్ని ప్రారంభించండి.',
@@ -516,7 +522,6 @@ const mr: Dict = {
   'xray.shoot': 'फोटो काढा',
   'xray.analyze': 'विश्लेषण करा',
   'xray.save': 'निकाल नोंदीत जतन करा',
-  'xray.saveUnavailable': 'जतन करणे अद्याप उपलब्ध नाही',
   'xray.readError': 'प्रतिमा वाचता आली नाही, दुसरी निवडा.',
   'xray.result': 'स्क्रीनिंग निकाल',
   'xray.permissionDenied': 'कॅमेरा/फोटो परवानगी नाकारली — सेटिंग्जमध्ये ती सक्षम करा.',
@@ -635,7 +640,6 @@ const ta: Dict = {
   'xray.shoot': 'புகைப்படம் எடு',
   'xray.analyze': 'பகுப்பாய்வு செய்',
   'xray.save': 'முடிவை பதிவில் சேமி',
-  'xray.saveUnavailable': 'சேமிப்பு இன்னும் கிடைக்கவில்லை',
   'xray.readError': 'படத்தைப் படிக்க முடியவில்லை, வேறொன்றைத் தேர்ந்தெடுக்கவும்.',
   'xray.result': 'திரையிடல் முடிவு',
   'xray.permissionDenied': 'கேமரா/புகைப்பட அனுமதி மறுக்கப்பட்டது — அமைப்புகளில் அதை இயக்கவும்.',
@@ -754,7 +758,6 @@ const ur: Dict = {
   'xray.shoot': 'تصویر لیں',
   'xray.analyze': 'تجزیہ کریں',
   'xray.save': 'نتیجہ ریکارڈ میں محفوظ کریں',
-  'xray.saveUnavailable': 'محفوظ کرنا ابھی دستیاب نہیں',
   'xray.readError': 'تصویر پڑھ نہیں سکے، کوئی اور منتخب کریں۔',
   'xray.result': 'اسکریننگ کا نتیجہ',
   'xray.permissionDenied': 'کیمرہ/تصاویر کی اجازت مسترد — اسے ترتیبات میں فعال کریں۔',
@@ -873,7 +876,6 @@ const gu: Dict = {
   'xray.shoot': 'ફોટો લો',
   'xray.analyze': 'વિશ્લેષણ કરો',
   'xray.save': 'પરિણામ રેકોર્ડમાં સાચવો',
-  'xray.saveUnavailable': 'સાચવવું હજી ઉપલબ્ધ નથી',
   'xray.readError': 'છબી વાંચી શકાઈ નહીં, બીજી પસંદ કરો.',
   'xray.result': 'સ્ક્રીનિંગ પરિણામ',
   'xray.permissionDenied': 'કૅમેરા/ફોટોની પરવાનગી નકારી — તેને સેટિંગ્સમાં સક્ષમ કરો.',
@@ -992,7 +994,6 @@ const kn: Dict = {
   'xray.shoot': 'ಫೋಟೋ ತೆಗೆಯಿರಿ',
   'xray.analyze': 'ವಿಶ್ಲೇಷಿಸಿ',
   'xray.save': 'ಫಲಿತಾಂಶವನ್ನು ದಾಖಲೆಗೆ ಉಳಿಸಿ',
-  'xray.saveUnavailable': 'ಉಳಿಸುವಿಕೆ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ',
   'xray.readError': 'ಚಿತ್ರವನ್ನು ಓದಲಾಗಲಿಲ್ಲ, ಇನ್ನೊಂದನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
   'xray.result': 'ಸ್ಕ್ರೀನಿಂಗ್ ಫಲಿತಾಂಶ',
   'xray.permissionDenied': 'ಕ್ಯಾಮೆರಾ/ಫೋಟೋಗಳ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ — ಅದನ್ನು ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಸಕ್ರಿಯಗೊಳಿಸಿ.',
@@ -1111,7 +1112,6 @@ const or: Dict = {
   'xray.shoot': 'ଫଟୋ ଉଠାନ୍ତୁ',
   'xray.analyze': 'ବିଶ୍ଳେଷଣ କରନ୍ତୁ',
   'xray.save': 'ଫଳାଫଳ ରେକର୍ଡରେ ସେଭ୍ କରନ୍ତୁ',
-  'xray.saveUnavailable': 'ସେଭ୍ କରିବା ଏପର୍ଯ୍ୟନ୍ତ ଉପଲବ୍ଧ ନାହିଁ',
   'xray.readError': 'ଛବି ପଢ଼ିପାରିଲୁ ନାହିଁ, ଅନ୍ୟ ଏକ ବାଛନ୍ତୁ।',
   'xray.result': 'ସ୍କ୍ରିନିଂ ଫଳାଫଳ',
   'xray.permissionDenied': 'କ୍ୟାମେରା/ଫଟୋ ଅନୁମତି ପ୍ରତ୍ୟାଖ୍ୟାନ — ଏହାକୁ ସେଟିଂସରେ ସକ୍ଷମ କରନ୍ତୁ।',
@@ -1230,7 +1230,6 @@ const ml: Dict = {
   'xray.shoot': 'ഫോട്ടോ എടുക്കുക',
   'xray.analyze': 'വിശകലനം ചെയ്യുക',
   'xray.save': 'ഫലം രേഖയിൽ സംരക്ഷിക്കുക',
-  'xray.saveUnavailable': 'സംരക്ഷിക്കൽ ഇതുവരെ ലഭ്യമല്ല',
   'xray.readError': 'ചിത്രം വായിക്കാൻ കഴിഞ്ഞില്ല, മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക.',
   'xray.result': 'സ്ക്രീനിംഗ് ഫലം',
   'xray.permissionDenied': 'ക്യാമറ/ഫോട്ടോ അനുമതി നിരസിച്ചു — ക്രമീകരണങ്ങളിൽ ഇത് പ്രവർത്തനക്ഷമമാക്കുക.',
@@ -1349,7 +1348,6 @@ const pa: Dict = {
   'xray.shoot': 'ਫੋਟੋ ਖਿੱਚੋ',
   'xray.analyze': 'ਵਿਸ਼ਲੇਸ਼ਣ ਕਰੋ',
   'xray.save': 'ਨਤੀਜਾ ਰਿਕਾਰਡ ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਕਰੋ',
-  'xray.saveUnavailable': 'ਸੁਰੱਖਿਅਤ ਕਰਨਾ ਅਜੇ ਉਪਲਬਧ ਨਹੀਂ',
   'xray.readError': 'ਤਸਵੀਰ ਪੜ੍ਹ ਨਹੀਂ ਸਕੇ, ਕੋਈ ਹੋਰ ਚੁਣੋ।',
   'xray.result': 'ਸਕ੍ਰੀਨਿੰਗ ਨਤੀਜਾ',
   'xray.permissionDenied': 'ਕੈਮਰਾ/ਫੋਟੋ ਇਜਾਜ਼ਤ ਤੋਂ ਇਨਕਾਰ — ਇਸ ਨੂੰ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਸਮਰੱਥ ਕਰੋ।',
@@ -1468,7 +1466,6 @@ const as: Dict = {
   'xray.shoot': 'ফটো তোলক',
   'xray.analyze': 'বিশ্লেষণ কৰক',
   'xray.save': 'ফলাফল ৰেকৰ্ডত সাঁচি থওক',
-  'xray.saveUnavailable': 'সাঁচি থোৱা এতিয়াও উপলব্ধ নহয়',
   'xray.readError': 'ছবি পঢ়িব পৰা নগল, আন এখন বাছনি কৰক।',
   'xray.result': 'স্ক্ৰীনিং ফলাফল',
   'xray.permissionDenied': 'কেমেৰা/ফটোৰ অনুমতি অস্বীকৃত — ইয়াক ছেটিংছত সক্ষম কৰক।',

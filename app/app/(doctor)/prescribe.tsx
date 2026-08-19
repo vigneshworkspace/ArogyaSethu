@@ -1,28 +1,48 @@
 // Doctor Prescribe — Frosted Care (design.md).
 //
-// The ONE oversized element is the 64px <MetricBlock> numeral counting the
-// medicines on this prescription; the old "For Ravi Menon · Cardiac follow-up"
-// caption is demoted into its <Facts> row (§1 rule 2, §6).
+// The patient comes from the route: `patientId` (supplied by
+// app/(doctor)/patients.tsx) is resolved against `GET /api/patients/{id}/`, so
+// the script is always filed against a real record. Without that param no
+// patient is assumed and Send stays disabled — a prescription for a guessed
+// patient is worse than none. No consultation/appointment param is accepted
+// because `pharmacy.Prescription` has no FK to either; there is nothing to link.
 //
-// Glass is earned by exactly one block on the canvas: the prescription builder
-// itself — one soft panel holding every medicine line, hairline-separated, never
-// a card per line (§8). Nearby pharmacy stock is bare on the canvas; low and
-// out-of-stock read as <Chip tone="warn">, never an amber or red panel.
-import React, { useMemo, useState } from 'react';
+// Send POSTs to `/api/prescriptions/` — one row PER MEDICINE, because that model
+// holds a single medication/dosage/quantity. Success is claimed only for rows the
+// server confirmed: a partial failure keeps the unsent lines in the builder and
+// reports exactly which ones did not land, so a retry can never double-file.
+//
+// "Pharmacy stock" is the live `GET /api/inventory/` read (a doctor's read is
+// cross-pharmacy on purpose — no pharmacy name or distance is exposed, so none is
+// shown). The medicine catalog stays a LOCAL picker source: it is a name list,
+// not clinical data.
+//
+// The ONE oversized element is the 64px <MetricBlock> numeral counting the
+// medicines on this prescription; the patient is demoted into its <Facts> row
+// (§1 rule 2, §6). Glass is earned by exactly one block on the canvas: the
+// builder itself — one soft panel holding every medicine line,
+// hairline-separated, never a card per line (§8). Stock is bare on the canvas;
+// low and out-of-stock read as <Chip tone="warn">, never an amber or red panel.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  Text,
+  ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Modal,
-  Alert,
+  Text,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Path, Circle } from 'react-native-svg';
 
-import { pharmacyOptions } from '../../src/data/provider-mock-screens';
+import { usePatientsApi } from '@/api/patients';
+import { usePharmacyApi } from '@/api/pharmacy';
+import { usePrescriptionsApi } from '@/api/prescriptions';
+import { ApiError, type InventoryItemDto, type PatientDto } from '@/api/types';
+import { useMe } from '@/api/useMe';
+import { DemoBadge } from '@/components/DemoBadge';
 import {
   medicineCatalog,
   defaultMedicine,
@@ -42,15 +62,11 @@ import {
   InkButton,
   MetricBlock,
   Meta,
+  SafetyNote,
   SectionLabel,
-  type ChipTone,
 } from '@/components/frosted';
+import { ENV } from '@/config/env';
 import { colors, font, radius, sizes, space, type } from '@/theme/tokens';
-
-// Nearby-stock status in the Frosted vocabulary: available reads `ok`, and both
-// low and out read `warn` — the label text keeps the distinction, so neither
-// becomes a red or amber panel (§8).
-const STOCK_TONE: Record<string, ChipTone> = { ok: 'ok', low: 'warn', out: 'warn' };
 
 // Frequency picker options. `perDay` drives the auto quantity estimate; `short`
 // is the compact label shown in the segmented control.
@@ -62,7 +78,8 @@ const FREQUENCIES = [
 ] as const;
 type Frequency = (typeof FREQUENCIES)[number]['key'];
 
-// One prescribed medicine, fully editable inline.
+// One prescribed medicine, fully editable inline. Each of these becomes ONE
+// Prescription row server-side.
 type LineItem = {
   id: string;
   name: string;
@@ -85,6 +102,12 @@ const perDayOf = (f: Frequency) => FREQUENCIES.find((x) => x.key === f)?.perDay 
 const autoQty = (it: Pick<LineItem, 'dosageAmount' | 'frequency' | 'durationDays'>) =>
   Math.max(1, toInt(it.dosageAmount) * perDayOf(it.frequency) * it.durationDays);
 
+/** The builder's three controls flattened into the single `dosage` string column. */
+const dosageLabel = (it: LineItem) =>
+  `${toInt(it.dosageAmount)} × ${it.form.toLowerCase()} · ${it.frequency} daily · ${it.durationDays} day${
+    it.durationDays === 1 ? '' : 's'
+  }`;
+
 let idSeq = 0;
 const makeLine = (med: CatalogMedicine): LineItem => {
   idSeq += 1;
@@ -102,6 +125,18 @@ const makeLine = (med: CatalogMedicine): LineItem => {
   };
   return { ...base, quantity: autoQty(base) };
 };
+
+/**
+ * Server-supplied `detail` verbatim where there is one; an offline transport
+ * error says so explicitly instead of reading as a server refusal.
+ */
+function describe(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.offline) return `${fallback} You appear to be offline.`;
+    return err.detail || fallback;
+  }
+  return fallback;
+}
 
 const PillGlyph = ({ color, size = 19 }: { color: string; size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
@@ -154,15 +189,95 @@ function Stepper({
 export default function DoctorPrescribeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ patientId?: string }>();
+  const patientId = params.patientId ? String(params.patientId) : '';
 
-  // Start with one sensible default so the screen is never empty, but the
+  const { getPatient } = usePatientsApi();
+  const { createPrescription } = usePrescriptionsApi();
+  const { listInventory } = usePharmacyApi();
+  const { me } = useMe();
+
+  // Start with one sensible default so the builder is never empty, but the
   // doctor can change or remove everything.
   const [items, setItems] = useState<LineItem[]>(() => [makeLine(defaultMedicine)]);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [search, setSearch] = useState('');
 
+  // The patient this script is for. Never inferred — only ever the resolved record.
+  const [patient, setPatient] = useState<PatientDto | null>(null);
+  const [patientLoading, setPatientLoading] = useState(Boolean(patientId));
+  const [patientError, setPatientError] = useState<string | null>(null);
+
+  // Live stock for the focused medicine. Its failure must not block sending.
+  const [stock, setStock] = useState<InventoryItemDto[] | null>(null);
+  const [stockLoading, setStockLoading] = useState(false);
+  const [stockError, setStockError] = useState<string | null>(null);
+  const stockSeq = useRef(0);
+
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [sentCount, setSentCount] = useState<number | null>(null);
+
   const focused = items.find((i) => i.id === focusedId) ?? items[0];
+
+  const loadPatient = useCallback(async () => {
+    if (!patientId) {
+      setPatient(null);
+      setPatientLoading(false);
+      setPatientError(null);
+      return;
+    }
+    setPatientLoading(true);
+    setPatientError(null);
+    try {
+      // DEMO_BYPASS answers every patient id with the same fixture, which is why
+      // this screen carries a <DemoBadge/> in demo mode.
+      setPatient(await getPatient(patientId));
+    } catch (e) {
+      setPatient(null);
+      setPatientError(describe(e, 'Could not load this patient.'));
+    } finally {
+      setPatientLoading(false);
+    }
+  }, [patientId, getPatient]);
+
+  useEffect(() => {
+    void loadPatient();
+  }, [loadPatient]);
+
+  // Inventory `search` matches whole words poorly against "Amoxicillin 500mg",
+  // so query on the leading token and keep the same match client-side (DEMO_BYPASS
+  // strips query params, and an unfiltered list would misreport availability).
+  const stockTerm = useMemo(() => (focused ? focused.name.split(/[\s(]/)[0] : ''), [focused]);
+
+  useEffect(() => {
+    if (!stockTerm) {
+      setStock(null);
+      setStockError(null);
+      return;
+    }
+    const mine = ++stockSeq.current;
+    setStockLoading(true);
+    setStockError(null);
+    const timer = setTimeout(() => {
+      void listInventory({ search: stockTerm })
+        .then((data) => {
+          if (mine !== stockSeq.current) return;
+          const term = stockTerm.toLowerCase();
+          setStock(data.filter((i) => `${i.name} ${i.brand} ${i.category}`.toLowerCase().includes(term)));
+        })
+        .catch((e: unknown) => {
+          if (mine !== stockSeq.current) return;
+          setStock(null);
+          setStockError(describe(e, 'Could not check pharmacy stock.'));
+        })
+        .finally(() => {
+          if (mine === stockSeq.current) setStockLoading(false);
+        });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [stockTerm, listInventory]);
 
   // Patch a line; re-derive quantity from dosage/frequency/duration unless the
   // patch is itself a manual quantity edit or the quantity was already pinned.
@@ -182,6 +297,7 @@ export default function DoctorPrescribeScreen() {
     const line = makeLine(defaultMedicine);
     setItems((prev) => [...prev, line]);
     setFocusedId(line.id);
+    setSentCount(null);
   };
 
   const removeItem = (id: string) =>
@@ -212,33 +328,54 @@ export default function DoctorPrescribeScreen() {
     );
   }, [search]);
 
-  const sendPrescription = () => {
-    if (items.length === 0) return;
-    const payload = {
-      patient: 'Ravi Menon',
-      context: 'Cardiac follow-up',
-      createdAt: new Date().toISOString(),
-      items: items.map((it) => ({
-        name: it.name,
-        form: it.form,
-        category: it.category,
-        dosageAmount: it.dosageAmount,
-        frequency: it.frequency,
-        durationDays: it.durationDays,
-        quantity: it.quantity,
-        notes: it.notes.trim() || undefined,
-      })),
-    };
-    // DEMO_BYPASS: no backend is wired to this screen — build the payload and
-    // confirm locally instead of POSTing anywhere.
-    console.log('Prescription payload', JSON.stringify(payload, null, 2));
-    const n = payload.items.length;
-    Alert.alert(
-      'Prescription sent',
-      `${n} item${n === 1 ? '' : 's'} sent for Ravi Menon.`,
-      [{ text: 'OK', onPress: () => (router.canGoBack() ? router.back() : router.replace('/(doctor)')) }],
+  /**
+   * One POST per medicine (the model holds a single medication). Rows are filed
+   * sequentially and only the CONFIRMED ones are reported; anything the server
+   * refused stays in the builder, so pressing Send again re-sends exactly the
+   * lines that never landed.
+   */
+  const sendPrescription = async () => {
+    if (!patient || items.length === 0 || sending) return;
+    setSending(true);
+    setSendError(null);
+    setSentCount(null);
+
+    const failed: { id: string; name: string; reason: string }[] = [];
+    let confirmed = 0;
+    for (const it of items) {
+      try {
+        await createPrescription({
+          patientName: patient.name,
+          // `patientId` is a loose STRING column server-side, not an FK.
+          patientId: String(patient.id),
+          // Not stamped from the authed user server-side — pass it or the row
+          // is filed with a blank prescriber.
+          doctorName: me?.name || undefined,
+          medication: it.name,
+          dosage: dosageLabel(it),
+          quantity: it.quantity,
+          instructions: it.notes.trim() || undefined,
+        });
+        confirmed += 1;
+      } catch (e) {
+        failed.push({ id: it.id, name: it.name, reason: describe(e, 'the server refused it') });
+      }
+    }
+
+    setSending(false);
+    if (failed.length === 0) {
+      setSentCount(confirmed);
+      setItems([]);
+      return;
+    }
+    setItems((prev) => prev.filter((it) => failed.some((f) => f.id === it.id)));
+    setSendError(
+      `${confirmed} of ${confirmed + failed.length} reached the pharmacy queue. Still unsent: ` +
+        failed.map((f) => `${f.name} — ${f.reason}`).join('; '),
     );
   };
+
+  const canSend = Boolean(patient) && items.length > 0 && !sending;
 
   return (
     <FrostedCanvas style={{ paddingTop: insets.top }}>
@@ -249,6 +386,9 @@ export default function DoctorPrescribeScreen() {
         contentContainerStyle={styles.scrollInner}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
+        {/* Demo fixtures are not a real patient or a real queue. */}
+        {ENV.DEMO_BYPASS ? <View style={styles.demoWrap}><DemoBadge /></View> : null}
+
         {/* ── the ONE oversized element ────────────────────────────── */}
         <MetricBlock
           label="Prescription"
@@ -256,12 +396,42 @@ export default function DoctorPrescribeScreen() {
           captionTop="Medicines"
           captionBottom="on this script"
           captionBottomColor={colors.body}
-          facts={[
-            { k: 'Patient', v: 'Ravi Menon' },
-            { k: 'Context', v: 'Cardiac follow-up' },
-          ]}
+          facts={
+            patient
+              ? [
+                  { k: 'Patient', v: patient.name },
+                  { k: 'MRN', v: patient.mrn || 'Not recorded' },
+                ]
+              : [{ k: 'Patient', v: patientLoading ? 'Loading…' : 'Not selected' }]
+          }
           style={styles.metric}
         />
+
+        {/* No patient = nothing can be filed. Say so and offer the way there. */}
+        {!patientId ? (
+          <View style={styles.gate}>
+            <SafetyNote>
+              No patient selected. Open a patient from the Patients tab to prescribe — a script
+              cannot be filed without a record to file it against.
+            </SafetyNote>
+            <GhostButton
+              label="Choose a patient"
+              onPress={() => router.push('/(doctor)/patients')}
+              style={styles.gateBtn}
+            />
+          </View>
+        ) : null}
+
+        {patientError ? (
+          <View style={styles.gate}>
+            <SafetyNote>{patientError}</SafetyNote>
+            <GhostButton label="Try again" onPress={() => void loadPatient()} style={styles.gateBtn} />
+          </View>
+        ) : null}
+
+        {patientLoading ? (
+          <ActivityIndicator style={styles.patientSpinner} color={colors.ink} />
+        ) : null}
 
         {/* ── the one primary object, on glass: the builder ───────── */}
         <SectionLabel>Medicines</SectionLabel>
@@ -388,13 +558,13 @@ export default function DoctorPrescribeScreen() {
                   />
                 </View>
 
-                {/* Optional notes */}
-                <Text style={styles.fieldLabel}>Notes (optional)</Text>
+                {/* Optional notes — filed as the row's `instructions`. */}
+                <Text style={styles.fieldLabel}>Instructions (optional)</Text>
                 <Field
                   style={styles.notesInput}
                   value={item.notes}
                   placeholder="e.g. after food"
-                  accessibilityLabel={`Notes for ${item.name}`}
+                  accessibilityLabel={`Instructions for ${item.name}`}
                   onChangeText={(t) => updateItem(item.id, { notes: t })}
                   multiline
                 />
@@ -415,44 +585,85 @@ export default function DoctorPrescribeScreen() {
           />
         </Glass>
 
-        {/* ── nearby stock: bare on the canvas, hairline rows ─────── */}
-        {focused && (
+        {/* Outcome of the last Send — only ever what the server confirmed. */}
+        {sentCount != null ? (
+          <View style={styles.sentBlock} accessibilityLiveRegion="polite">
+            <Chip tone="ok">
+              {sentCount === 1 ? '1 prescription filed' : `${sentCount} prescriptions filed`}
+            </Chip>
+            <Meta style={styles.sentNote}>
+              Each medicine is filed as its own row in the pharmacy queue — that is how the backend
+              stores a prescription. Nobody is notified automatically.
+            </Meta>
+            <GhostButton
+              label="Back to Today"
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(doctor)'))}
+              style={styles.sentBtn}
+            />
+          </View>
+        ) : null}
+
+        {sendError ? <SafetyNote style={styles.sendError}>{sendError}</SafetyNote> : null}
+
+        {/* ── live stock: bare on the canvas, hairline rows ────────── */}
+        {focused ? (
           <>
             <View style={styles.pharmacyHead}>
-              <SectionLabel style={styles.tightLabel}>Pharmacy stock nearby</SectionLabel>
+              <SectionLabel style={styles.tightLabel}>Pharmacy stock</SectionLabel>
             </View>
-            <Meta style={styles.pharmacySub}>Availability for {focused.name}</Meta>
-            {pharmacyOptions.map((p, i) => (
-              <View key={i}>
-                <View style={styles.pharmacyRow}>
-                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-                    <Path d="M3 9l1-5h16l1 5M4 9h16v11H4zM9 13h6" />
-                  </Svg>
-                  <View style={styles.pharmacyInfo}>
-                    <CardTitle small numberOfLines={1}>
-                      {p.name}
-                    </CardTitle>
-                    <Meta style={styles.pharmacyDist}>{p.dist} away</Meta>
+            <Meta style={styles.pharmacySub}>
+              Matching “{stockTerm}” across pharmacies on the network. Stock is not reserved by
+              prescribing.
+            </Meta>
+
+            {stockLoading ? (
+              <ActivityIndicator style={styles.stockSpinner} color={colors.ink} />
+            ) : stockError ? (
+              <SafetyNote>{stockError}</SafetyNote>
+            ) : (stock ?? []).length === 0 ? (
+              <Meta style={styles.stockEmpty}>No stock recorded for “{stockTerm}”.</Meta>
+            ) : (
+              (stock ?? []).map((i) => (
+                <View key={i.id}>
+                  <View style={styles.pharmacyRow}>
+                    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+                      <Path d="M3 9l1-5h16l1 5M4 9h16v11H4zM9 13h6" />
+                    </Svg>
+                    <View style={styles.pharmacyInfo}>
+                      <CardTitle small numberOfLines={1}>
+                        {i.name}
+                      </CardTitle>
+                      <Meta style={styles.pharmacyDist} numberOfLines={1}>
+                        {[i.brand, i.category].filter(Boolean).join(' · ') || 'No brand recorded'}
+                      </Meta>
+                    </View>
+                    {/* `isLowStock` is server-computed — never recomputed here. */}
+                    <Chip tone={i.quantity === 0 || i.isLowStock ? 'warn' : 'ok'}>
+                      {i.quantity === 0 ? 'Out of stock' : `${i.quantity} in stock`}
+                    </Chip>
                   </View>
-                  <Chip tone={STOCK_TONE[p.status] ?? 'mute'}>{p.stock}</Chip>
+                  <Hairline soft />
                 </View>
-                <Hairline soft />
-              </View>
-            ))}
+              ))
+            )}
           </>
-        )}
+        ) : null}
       </ScrollView>
 
       {/* Bottom send action */}
       <FrostedScrim height={150} />
       <View style={[styles.bottomSection, { paddingBottom: Math.max(26, insets.bottom) }]}>
         <InkButton
-          label="Send Prescription"
-          onPress={sendPrescription}
-          disabled={items.length === 0}
-          accessibilityLabel={`Send prescription with ${items.length} medicine${items.length === 1 ? '' : 's'}`}
+          label={sending ? 'Sending…' : 'Send Prescription'}
+          onPress={() => void sendPrescription()}
+          disabled={!canSend}
+          accessibilityLabel={
+            patient
+              ? `Send prescription with ${items.length} medicine${items.length === 1 ? '' : 's'} for ${patient.name}`
+              : 'Select a patient before sending a prescription'
+          }
           icon={
-            items.length > 0 ? (
+            items.length > 0 && !sending ? (
               <View style={styles.sendCount}>
                 <Text style={styles.sendCountText}>{items.length}</Text>
               </View>
@@ -529,8 +740,13 @@ export default function DoctorPrescribeScreen() {
 const styles = StyleSheet.create({
   content: { flex: 1 },
   scrollInner: { paddingHorizontal: sizes.screenHPad, paddingTop: 20, paddingBottom: 160 },
+  demoWrap: { marginBottom: space.label },
 
   metric: { marginBottom: space.section },
+
+  gate: { marginBottom: space.section },
+  gateBtn: { marginTop: space.label, alignSelf: 'flex-start' },
+  patientSpinner: { marginBottom: space.section },
 
   // Medicine lines inside the single builder panel.
   lineRule: { marginVertical: 22 },
@@ -600,12 +816,20 @@ const styles = StyleSheet.create({
   emptyTitle: { ...type.bodyMedText },
   emptyHint: { textAlign: 'center' },
 
-  // Nearby pharmacies.
+  // Send outcome.
+  sentBlock: { marginTop: space.section },
+  sentNote: { marginTop: space.label },
+  sentBtn: { marginTop: space.label, alignSelf: 'flex-start' },
+  sendError: { marginTop: space.section },
+
+  // Live pharmacy stock.
   pharmacyHead: { marginTop: space.major },
   pharmacySub: { marginTop: -4, marginBottom: space.label },
   pharmacyRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 15, minHeight: sizes.hit },
   pharmacyInfo: { flex: 1, minWidth: 0 },
   pharmacyDist: { marginTop: 3 },
+  stockSpinner: { alignSelf: 'flex-start', marginVertical: 10 },
+  stockEmpty: { paddingVertical: 10 },
 
   // Bottom bar.
   bottomSection: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: sizes.screenHPad, paddingTop: 16 },

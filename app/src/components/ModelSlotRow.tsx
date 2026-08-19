@@ -2,15 +2,25 @@
 // version and state, with the appropriate action (download / delete) and the
 // DEMO badge / unsupported reason. Presentational — the model store owns state;
 // this row just triggers download/remove on the shared modelManager.
+//
+// download/remove are ASYNC, so a try/catch around the CALL cannot see a
+// rejection — it has to be attached to the returned promise. Both are also
+// fire-and-forget from here (the row never awaits), which is exactly how a
+// failure becomes invisible. `runAction` therefore handles both a synchronous
+// throw and a rejected promise, and puts the failure on screen as a
+// <SafetyNote>. The manager happens to swallow its own errors today (it reverts
+// the slot state instead of rejecting), but the narrow `unknown`-returning shape
+// below deliberately does not rely on that.
 
-import React from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DemoBadge } from '@/components/DemoBadge';
+import { SafetyNote } from '@/components/frosted';
 import { t, type Lang } from '@/i18n';
 import { modelManager } from '@/models/manager';
 import type { ModelStatus } from '@/models/types';
-import { colors } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
 
 interface Props {
   status: ModelStatus;
@@ -26,34 +36,49 @@ const mgr = modelManager as unknown as {
   remove?: (slot: ModelStatus['slot']) => unknown;
 };
 
+// Untranslated: src/i18n has no key for an action failure, and that file belongs
+// to the i18n lane. Add `models.downloadFailed` / `models.removeFailed` there and
+// swap these for `t(lang, …)`.
+const DOWNLOAD_FAILED = 'Download failed. Check your connection and tap Download again.';
+const REMOVE_FAILED = 'Could not remove this model from the device.';
+
 export function ModelSlotRow({ status, deviceMb, showBorder, lang = 'en' }: Props) {
   const state = status.state;
+  const [failure, setFailure] = useState<string | null>(null);
 
-  const download = (): void => {
+  // One path for both actions: a sync throw lands in the catch, a rejected
+  // promise in the .catch. Either way the user sees why nothing happened.
+  const runAction = (
+    fn: ((slot: ModelStatus['slot']) => unknown) | undefined,
+    message: string,
+  ): void => {
+    setFailure(null);
     try {
-      mgr.download?.(status.slot);
+      // Promise.resolve() is a no-op for a non-promise return (or a missing
+      // method), so this stays correct whichever shape the manager exposes.
+      void Promise.resolve(fn?.(status.slot)).catch(() => setFailure(message));
     } catch {
-      /* best-effort: surfaced via the store on the next render */
+      setFailure(message);
     }
   };
-  const remove = (): void => {
-    try {
-      mgr.remove?.(status.slot);
-    } catch {
-      /* noop */
-    }
-  };
+
+  const download = (): void => runAction(mgr.download, DOWNLOAD_FAILED);
+  const remove = (): void => runAction(mgr.remove, REMOVE_FAILED);
 
   return (
-    <View style={[styles.row, showBorder && styles.rowBorder]}>
-      <View style={styles.info}>
-        <Text style={styles.name}>{status.name}</Text>
-        <Text style={styles.version}>{status.version ?? '—'}</Text>
+    <View style={showBorder ? styles.rowBorder : undefined}>
+      <View style={styles.row}>
+        <View style={styles.info}>
+          <Text style={styles.name}>{status.name}</Text>
+          <Text style={styles.version}>{status.version ?? '—'}</Text>
+        </View>
+
+        {state.kind === 'stub' ? <DemoBadge lang={lang} /> : null}
+
+        {renderTrailing()}
       </View>
 
-      {state.kind === 'stub' ? <DemoBadge lang={lang} /> : null}
-
-      {renderTrailing()}
+      {failure ? <SafetyNote style={styles.failure}>{failure}</SafetyNote> : null}
     </View>
   );
 
@@ -109,6 +134,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.bg },
+  // The failure note sits inside the row's block, above its closing rule.
+  failure: { marginBottom: space.row },
   info: { flex: 1 },
   name: { fontSize: 14, fontWeight: '600', color: colors.ink, textTransform: 'capitalize' },
   version: { fontSize: 11, color: colors.faint, marginTop: 2 },

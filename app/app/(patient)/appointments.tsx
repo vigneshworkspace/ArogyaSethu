@@ -142,10 +142,14 @@ export default function AppointmentsScreen() {
     );
   };
 
+  // The loading frame keeps the greeting and the tab bar, so the screen does not
+  // change shape between loading and loaded (it is a tab root, not a modal).
   if (loading) {
     return (
-      <FrostedCanvas style={styles.centerScreen}>
-        <ActivityIndicator size="large" color={colors.ink} />
+      <FrostedCanvas style={{ paddingTop: insets.top }}>
+        <Greeting style={styles.title}>My{'\n'}appointments</Greeting>
+        <ActivityIndicator style={styles.spinner} size="large" color={colors.ink} />
+        <PortalTabBar items={patientTabs} />
       </FrostedCanvas>
     );
   }
@@ -198,8 +202,8 @@ export default function AppointmentsScreen() {
 }
 
 const styles = StyleSheet.create({
-  centerScreen: { alignItems: 'center', justifyContent: 'center' },
   title: { marginHorizontal: sizes.screenHPad, marginTop: 10, marginBottom: space.section },
+  spinner: { marginTop: space.major },
   listInner: { paddingHorizontal: sizes.screenHPad },
 
   sectionLabel: { marginTop: space.section },

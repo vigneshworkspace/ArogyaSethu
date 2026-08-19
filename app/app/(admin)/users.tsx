@@ -175,8 +175,12 @@ export default function AdminUsers() {
 
   if (loading) {
     return (
+      // The tab bar stays put while loading — the portal chrome must not vanish
+      // and strand you here. Both of its layers are absolute, so the centred
+      // spinner is unaffected.
       <FrostedCanvas style={styles.centerScreen}>
         <ActivityIndicator size="large" color={colors.ink} />
+        <AdminTabBar />
       </FrostedCanvas>
     );
   }
@@ -225,6 +229,14 @@ export default function AdminUsers() {
           paddingHorizontal: sizes.screenHPad,
           paddingBottom: insets.bottom + sizes.tabBarHeight + 48,
         }}
+        // Same count header as the triage log, and the reason this list needs no
+        // separate empty state: a search that matches nothing reads "0 users"
+        // rather than going silently blank.
+        ListHeaderComponent={
+          <SectionLabel>
+            {filtered.length} {filtered.length === 1 ? 'user' : 'users'}
+          </SectionLabel>
+        }
       />
 
       <Modal visible={editing !== null} transparent animationType="slide" onRequestClose={closeEditor}>

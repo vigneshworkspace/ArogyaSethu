@@ -22,7 +22,7 @@ import {
   Meta,
   SectionLabel,
 } from '@/components/frosted';
-import { colors, sizes, space } from '@/theme/tokens';
+import { colors, font, sizes, space } from '@/theme/tokens';
 import { useNotifications, type NotificationKind } from '@/notifications/NotificationsProvider';
 
 const KindIcon = ({ kind }: { kind: NotificationKind }) => {
@@ -154,7 +154,8 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: sizes.screenHPad, paddingTop: 10, paddingBottom: 44 },
 
   headerActionBtn: { minHeight: sizes.hit, alignItems: 'flex-end', justifyContent: 'center' },
-  headerAction: { color: colors.ink, fontSize: 12.5 },
+  // Same text-link treatment as the home screen's "All 6" (font.bodyMed 13 accent).
+  headerAction: { fontFamily: font.bodyMed, fontSize: 13, color: colors.accentInk },
 
   clear: { alignSelf: 'flex-start', marginTop: space.label },
   sectionLabel: { marginTop: space.section },
@@ -167,7 +168,9 @@ const styles = StyleSheet.create({
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   rowTitle: { flex: 1 },
   rowTitleRead: { color: colors.body },
-  unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.ink },
+  // Same 7px alert dot the home screen puts on the bell, so "unread" reads
+  // identically in both places (the accent is a dot/bar only, never a panel).
+  unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.alert },
   rowText: { marginTop: 5, lineHeight: 21 },
   rowTime: { fontSize: 12, color: colors.muted, marginTop: 8 },
 

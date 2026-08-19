@@ -2,9 +2,15 @@
 //
 // One heavy-glass panel on the pearl canvas: an INSET light-glass media block
 // (never a full-bleed gradient hero, §8), the 40px headline as the screen's one
-// oversized element, the slide dots, then an ink primary + glass secondary
-// action pair. No Clerk hooks here so it still renders under DEMO_BYPASS; both
-// actions route to sign-in exactly as before — this pass changed the surface only.
+// oversized element, then an ink primary + glass secondary action pair. No Clerk
+// hooks here so it still renders under DEMO_BYPASS; both actions route to
+// sign-in.
+//
+// There is ONE slide and no pager: the carousel dots that used to sit above the
+// buttons were removed rather than faked, because no second slide and no copy for
+// one exists anywhere in the repo. Add the dots back only together with real
+// slides and a swipe handler. The media block likewise carries the CareMark line
+// art itself — never a caption standing in for artwork that isn't there.
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,11 +28,9 @@ import {
   InkButton,
   SectionLabel,
 } from '@/components/frosted';
-import { colors, radius, serviceTints, sizes, space } from '@/theme/tokens';
+import { radius, serviceTints, sizes, space } from '@/theme/tokens';
 
-const DOT_COUNT = 3;
-
-/** The media placeholder's line icon, in the Doctors tint's stroke colour. */
+/** The media block's line art, in the Doctors tint's stroke colour. */
 const CareMark = ({ color }: { color: string }) => (
   <Svg
     width={56}
@@ -64,7 +68,6 @@ export default function OnboardingScreen() {
               end={{ x: 0.6, y: 1 }}
               style={styles.media}>
               <CareMark color={serviceTints.doctors.icon} />
-              <SectionLabel style={styles.mediaLabel}>illustration</SectionLabel>
             </LinearGradient>
           </Glass>
 
@@ -74,17 +77,10 @@ export default function OnboardingScreen() {
             <BodyText style={styles.sub}>Your Health, Our Priority</BodyText>
           </View>
 
-          <View style={styles.footer}>
-            <View style={styles.dots}>
-              {Array.from({ length: DOT_COUNT }).map((_, i) => (
-                <View key={i} style={[styles.dot, i === 0 && styles.dotActive]} />
-              ))}
-            </View>
-            <ButtonRow>
-              <GhostButton label="Sign in" onPress={goSignIn} style={styles.action} />
-              <InkButton label="Get Started" onPress={goSignIn} style={styles.action} />
-            </ButtonRow>
-          </View>
+          <ButtonRow style={styles.footer}>
+            <GhostButton label="Sign in" onPress={goSignIn} style={styles.action} />
+            <InkButton label="Get Started" onPress={goSignIn} style={styles.action} />
+          </ButtonRow>
         </Glass>
       </View>
     </FrostedCanvas>
@@ -95,16 +91,12 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   inner: { flex: 1, paddingHorizontal: sizes.screenHPad, justifyContent: 'center' },
 
-  media: { height: 170, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  mediaLabel: { marginBottom: 0 },
+  media: { height: 170, alignItems: 'center', justifyContent: 'center' },
 
   text: { paddingTop: 22 },
   sub: { marginTop: 18, lineHeight: 23 },
 
-  footer: { paddingTop: space.section, gap: 18 },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  dot: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: 'rgba(29,26,40,0.1)' },
-  dotActive: { width: 22, backgroundColor: colors.ink },
+  footer: { paddingTop: space.section },
 
   action: { flex: 1 },
 });

@@ -5,18 +5,45 @@
 // so metro maps it to a no-op stub that React cannot render as a component) and
 // whenever no Agora App ID is configured. In both cases the screen falls back
 // to the static avatar/placeholder design instead of <RtcSurfaceView>, so it
-// stays crash-proof on web and in Expo Go.
+// stays crash-proof on web and in Expo Go — and says so in a <SafetyNote>, so a
+// placeholder avatar can never be mistaken for a live call.
+//
+// FROSTED CARE (design.md): the full-bleed navy gradient is gone — §8 forbids a
+// dark full-bleed hero — so the call sits on the same pearl <FrostedCanvas> as
+// every other screen. Chrome only: the status line is a <Stamp>, the peer name a
+// <CardTitle>, an engine failure a <SafetyNote> (4px bar, never a red panel),
+// mic/camera are float-glass circles with ink glyphs, and end-call is INK, not
+// red (§1 rule 3 — the alert accent is never a filled button).
+//
+// The call lifecycle, token renewal and the video surfaces are untouched: both
+// <RtcSurfaceView>s keep their geometry and stay plain absolutely-positioned
+// children, never wrapped in a BlurView, so nothing changes about how the
+// native surface mounts.
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
 import { RenderModeType, RtcSurfaceView } from 'react-native-agora';
 
-import { colors, font, gradients } from '@/theme/tokens';
+import { colors, radius, sizes, space } from '@/theme/tokens';
+import {
+  Avatar,
+  CardTitle,
+  FrostedCanvas,
+  Glass,
+  Meta,
+  SafetyNote,
+  Stamp,
+} from '@/components/frosted';
 import { useAgoraCall } from '@/video/useAgoraCall';
 import { formatElapsed } from '@/video/token';
+
+const AVATAR = 120;
+// Control geometry is unchanged from the working layout: 60px secondaries, a
+// 76px end-call, 18px apart.
+const CTRL = 60;
+const END = 76;
 
 const initialsOf = (name: string) =>
   name
@@ -61,57 +88,55 @@ export default function VideoCallScreen() {
     }
   };
 
+  // The engine never even starts in two cases, both of which leave the static
+  // placeholder on screen: the web bundle (mirrors `supported` inside the hook)
+  // and a missing channel. Derived from the same facts rather than from
+  // `status === 'idle'`, which is also true for the first frame of a real join.
+  const noEngine = Platform.OS === 'web' || !channel?.trim();
+
   const statusLabel = (() => {
+    if (noEngine) return 'Not connected';
     switch (call.status) {
       case 'connected':
         return call.remoteUid === null
-          ? `● ${formatElapsed(elapsed)} · Waiting for ${name}`
-          : `● ${formatElapsed(elapsed)} · Connected`;
+          ? `${formatElapsed(elapsed)} · Waiting for ${name}`
+          : `${formatElapsed(elapsed)} · Connected`;
       case 'connecting':
-        return '● Connecting…';
+        return 'Connecting…';
       case 'reconnecting':
-        return '● Reconnecting…';
+        return 'Reconnecting…';
       case 'failed':
-        return '● Call failed';
+        return 'Call failed';
       case 'ended':
-        return '● Call ended';
+        return 'Call ended';
       default:
-        return '● Preparing…';
+        return 'Preparing…';
     }
   })();
+
+  // One notice at a time, root cause first. `status === 'failed'` always carries
+  // an `error`, so a failed call is never silent.
+  const notice = noEngine
+    ? 'Video is unavailable here — nothing is connected and this screen is a static preview.'
+    : call.error;
 
   const showRemoteVideo = call.ready && call.remoteUid !== null;
   const showLocalVideo = call.ready && !call.cameraOff && call.status !== 'ended';
 
   return (
-    <View style={styles.container}>
-      {/* Full-screen dark gradient backdrop */}
-      <LinearGradient
-        colors={['#20305e', '#0A1330']}
-        locations={[0, 0.7]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={styles.backgroundGradient}
-      />
-
+    <FrostedCanvas>
       {showRemoteVideo ? (
         <RtcSurfaceView
           canvas={{ uid: call.remoteUid!, renderMode: RenderModeType.RenderModeHidden }}
           style={styles.remoteVideo}
         />
       ) : (
-        /* Large centered gradient avatar with initials — the pre-connect state */
-        <LinearGradient
-          colors={gradients.doctorBadge}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.4, y: 1 }}
-          style={styles.avatar}
-        >
-          <Text style={styles.avatarText}>{initialsOf(name)}</Text>
-        </LinearGradient>
+        /* The one sanctioned avatar treatment (§6), centred — the pre-connect state */
+        <Avatar initials={initialsOf(name)} size={AVATAR} style={styles.avatar} />
       )}
 
-      {/* Self-cam preview box */}
+      {/* Self-cam preview box. Deliberately NOT a <Glass>: a BlurView must not
+          wrap the native video surface. Frosted wash + 1px rim instead. */}
       <View style={styles.selfCamBox}>
         {showLocalVideo ? (
           <RtcSurfaceView
@@ -119,7 +144,7 @@ export default function VideoCallScreen() {
             style={styles.selfCamVideo}
           />
         ) : (
-          <Svg width={60} height={60} viewBox="0 0 24 24" fill="rgba(255,255,255,.5)">
+          <Svg width={60} height={60} viewBox="0 0 24 24" fill={colors.faint}>
             <Circle cx={12} cy={9} r={4} />
             <Path d="M4 22c0-4.5 3.5-7 8-7s8 2.5 8 7z" />
           </Svg>
@@ -132,57 +157,63 @@ export default function VideoCallScreen() {
           { paddingTop: insets.top + 14, paddingBottom: Math.max(40, insets.bottom + 24) },
         ]}
       >
-        {/* Status pill */}
-        <View style={styles.statusPillWrapper}>
-          <View style={styles.statusPill}>
-            <Text style={styles.statusText}>{statusLabel}</Text>
-          </View>
-          {call.error ? <Text style={styles.errorText}>{call.error}</Text> : null}
+        <View style={styles.statusWrap}>
+          <Stamp>{statusLabel}</Stamp>
+          {notice ? <SafetyNote style={styles.notice}>{notice}</SafetyNote> : null}
         </View>
 
         <View style={styles.lowerBlock}>
           {/* Callee name + subtitle */}
           <View style={styles.nameBlock}>
-            <Text style={styles.calleeName}>{name}</Text>
-            <Text style={styles.calleeSubtitle}>{subtitle}</Text>
+            <CardTitle>{name}</CardTitle>
+            <Meta style={styles.subtitle}>{subtitle}</Meta>
           </View>
 
           {/* Controls: mic / end-call / camera */}
           <View style={styles.controlsRow}>
             <Pressable
-              style={[styles.controlBtnSecondary, !call.ready && styles.controlDisabled]}
               onPress={call.toggleMic}
               disabled={!call.ready}
               accessibilityRole="button"
               accessibilityState={{ disabled: !call.ready }}
               accessibilityLabel={call.micMuted ? 'Unmute microphone' : 'Mute microphone'}
+              style={({ pressed }) => [
+                pressed ? styles.pressed : null,
+                !call.ready ? styles.controlDisabled : null,
+              ]}
             >
-              <Svg
-                width={24}
-                height={24}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#fff"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {call.micMuted ? (
-                  <Path d="M1 1l22 22M9 9v3a3 3 0 0 0 5 2M12 2a3 3 0 0 1 3 3v5M5 11a7 7 0 0 0 11 5M12 18v3" />
-                ) : (
-                  <>
-                    <Rect x={9} y={2} width={6} height={12} rx={3} />
-                    <Path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                  </>
-                )}
-              </Svg>
+              <Glass level="float" radius={CTRL / 2} style={styles.ctrl}>
+                <View style={styles.ctrlInner}>
+                  <Svg
+                    width={24}
+                    height={24}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke={colors.ink}
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    {call.micMuted ? (
+                      <Path d="M1 1l22 22M9 9v3a3 3 0 0 0 5 2M12 2a3 3 0 0 1 3 3v5M5 11a7 7 0 0 0 11 5M12 18v3" />
+                    ) : (
+                      <>
+                        <Rect x={9} y={2} width={6} height={12} rx={3} />
+                        <Path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                      </>
+                    )}
+                  </Svg>
+                </View>
+              </Glass>
             </Pressable>
 
+            {/* End call is the primary action, so it is ink — never the alert
+                accent, which is a 4px bar and nothing else (§8). */}
             <Pressable
-              style={styles.controlBtnPrimary}
               onPress={endCall}
               accessibilityRole="button"
               accessibilityLabel="End call"
+              style={({ pressed }) => [styles.endBtn, pressed ? styles.pressed : null]}
             >
               <Svg
                 width={30}
@@ -202,66 +233,61 @@ export default function VideoCallScreen() {
             </Pressable>
 
             <Pressable
-              style={[styles.controlBtnSecondary, !call.ready && styles.controlDisabled]}
               onPress={call.switchCamera}
               disabled={!call.ready}
               accessibilityRole="button"
               accessibilityState={{ disabled: !call.ready }}
               accessibilityLabel="Switch camera"
+              style={({ pressed }) => [
+                pressed ? styles.pressed : null,
+                !call.ready ? styles.controlDisabled : null,
+              ]}
             >
-              <Svg
-                width={24}
-                height={24}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#fff"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <Path d="M23 7l-7 5 7 5zM1 5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H1z" />
-              </Svg>
+              <Glass level="float" radius={CTRL / 2} style={styles.ctrl}>
+                <View style={styles.ctrlInner}>
+                  <Svg
+                    width={24}
+                    height={24}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke={colors.ink}
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <Path d="M23 7l-7 5 7 5zM1 5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H1z" />
+                  </Svg>
+                </View>
+              </Glass>
             </Pressable>
           </View>
         </View>
       </View>
-    </View>
+    </FrostedCanvas>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0A1330' },
-  backgroundGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   remoteVideo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  // Only positioning here — <Avatar> owns its own size, radius and gradient.
   avatar: {
     position: 'absolute',
     top: '44%',
     left: '50%',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    marginLeft: -60,
-    marginTop: -60,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.6,
-    shadowOffset: { width: 0, height: 24 },
-    shadowRadius: 40,
-    elevation: 12,
+    marginLeft: -AVATAR / 2,
+    marginTop: -AVATAR / 2,
   },
-  avatarText: { fontFamily: font.headingXl, fontSize: 44, color: 'rgba(255,255,255,0.92)' },
   selfCamBox: {
     position: 'absolute',
     top: 82,
     right: 20,
     width: 96,
     height: 132,
-    borderRadius: 18,
+    borderRadius: radius.tile,
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,.25)',
-    backgroundColor: '#26335c',
+    borderWidth: 1,
+    borderColor: colors.rim,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'flex-end',
     zIndex: 3,
@@ -272,27 +298,17 @@ const styles = StyleSheet.create({
     position: 'relative',
     zIndex: 2,
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
+    paddingHorizontal: sizes.screenHPad,
   },
-  statusPillWrapper: { alignItems: 'center' },
-  statusPill: {
-    backgroundColor: 'rgba(255,255,255,.14)',
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-  },
-  statusText: { color: '#fff', fontSize: 12.5, fontWeight: '600' },
-  errorText: {
-    color: '#FFD9D2',
-    fontSize: 12,
-    marginTop: 8,
-    textAlign: 'center',
-    maxWidth: 280,
-  },
+  statusWrap: { alignItems: 'center' },
+  // Definite width so the note's flex:1 text cannot collapse inside a
+  // shrink-to-fit, centre-aligned column.
+  notice: { marginTop: 10, width: '100%', maxWidth: 320 },
+
   lowerBlock: { alignItems: 'stretch' },
-  nameBlock: { alignItems: 'center', marginBottom: 20 },
-  calleeName: { fontFamily: font.heading, fontSize: 22, color: '#fff', marginBottom: 4 },
-  calleeSubtitle: { fontSize: 13, color: 'rgba(255,255,255,.7)' },
+  nameBlock: { alignItems: 'center', marginBottom: space.glass },
+  subtitle: { marginTop: 4 },
+
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -300,26 +316,17 @@ const styles = StyleSheet.create({
     gap: 18,
     paddingHorizontal: 10,
   },
-  controlBtnSecondary: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(255,255,255,.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  pressed: { opacity: 0.7 },
   controlDisabled: { opacity: 0.4 },
-  controlBtnPrimary: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: colors.danger,
+  ctrl: { width: CTRL, height: CTRL },
+  // Glass draws a 1px rim, so the content box is 2px smaller than the circle.
+  ctrlInner: { width: CTRL - 2, height: CTRL - 2, alignItems: 'center', justifyContent: 'center' },
+  endBtn: {
+    width: END,
+    height: END,
+    borderRadius: END / 2,
+    backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.danger,
-    shadowOpacity: 0.7,
-    shadowOffset: { width: 0, height: 16 },
-    shadowRadius: 34,
-    elevation: 10,
   },
 });

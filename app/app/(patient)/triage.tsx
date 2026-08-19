@@ -2,45 +2,55 @@
 // gateway SSE client + Django persistence. L1 runs on-device (a red flag
 // concludes RED with NO network), L3 goes through the gateway; a gateway
 // failure rolls the turn back and offers Retry with the utterance restored.
+//
+// The conversation itself is @/components/chat — the SAME ChatThread/ChatComposer
+// the Care Assistant uses. Everything triage-specific (attachment chip, urgency
+// card, emergency screen, consent modal, network banner) composes AROUND the
+// thread through its header/footer slots; there is no forked chat UI here.
+//
+// Two things the screen feeds the brain that it previously threw away:
+//   * ATTACHMENTS — the cough screening result and the points marked on the 3D
+//     body were read only when the session was persisted, so the model deciding
+//     the urgency never saw them. `collectAttachments` now hands them to the
+//     orchestrator as features + one plain-language line (§8.5).
+//   * AUTH — persistTriageSession() posted with no Authorization header, so every
+//     save 401'd and every session read "not saved" forever. It now gets the same
+//     Clerk bearer the gateway call already mints.
 
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
 import * as Crypto from 'expo-crypto';
 import * as Network from 'expo-network';
-import Svg, { Path } from 'react-native-svg';
 
 import { ENV } from '@/config/env';
 import { chatStream } from '@/api/gateway';
+import { DemoBadge } from '@/components/DemoBadge';
 import { EmergencyScreen } from '@/components/triage/EmergencyScreen';
 import { UrgencyCard } from '@/components/triage/UrgencyCard';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ChatComposer, ChatThread, type ChatTurn } from '@/components/chat';
 import {
-  AiBubble,
   Chip,
-  Field,
   FrostedCanvas,
   GhostButton,
-  Glass,
   Greeting,
   SafetyNote,
-  UserBubble,
 } from '@/components/frosted';
-import { colors, radius, sizes, space } from '@/theme/tokens';
+import { sizes, space } from '@/theme/tokens';
 import { ConsentPrompt } from '@/components/ConsentPrompt';
 import { t, type Lang } from '@/i18n';
 import { MAX_UTTERANCE_CHARS } from '@/triage/constants';
 import { GatewayL3Engine, GatewayUnavailableError } from '@/triage/llmEngine';
 import { STUB_MANIFEST } from '@/triage/manifest';
-import { TriageOrchestrator } from '@/triage/orchestrator';
+import { TriageOrchestrator, type TriageAttachments } from '@/triage/orchestrator';
 import { DEFAULT_RULES } from '@/triage/redflags';
 import { createTreeAdapter } from '@/triage/tree';
-import type { TriageResult, TurnReply } from '@/triage/types';
-import { HybridL3Engine } from '@/models/hybridL3Engine';
+import type { FeatureMap, TriageResult, TurnReply } from '@/triage/types';
 import type { ConsentState } from '@/models/llmProvider';
-import { modelManager, useModelStatus } from '@/models/manager';
+import { useModelStatus } from '@/models/manager';
 import { useMedGemmaLifecycle } from '@/models/useMedGemmaLifecycle';
 import { persistTriageSession } from '@/sync/outbox';
 import { useIsOnline } from '@/sync/useConnectivity';
@@ -49,9 +59,59 @@ import { clearPendingPain, peekPendingPain } from '@/triage/painAttachment';
 
 const LANG: Lang = 'en';
 
-interface Bubble {
-  role: 'patient' | 'assistant';
-  text: string;
+/** 3D marker levels are 1..5 (BodyModel3D.shared PAIN_LABELS); the manifest's
+ *  `pain_severity` feature is the 0..10 scale the chat extractor also writes. */
+const PAIN_LEVEL_TO_SEVERITY = 2;
+
+/**
+ * What the patient brought in from the cough screen and the 3D Pain Area screen,
+ * in the two shapes the L3 layer can actually use: `features` (dumped into the
+ * system prompt as structured findings) and one patient-voiced `summary` line
+ * (which is what the model reads reliably).
+ *
+ * Read fresh on every turn rather than once on mount — this screen stays mounted
+ * while the user visits the cough / pain screens and comes back.
+ */
+function collectAttachments(): TriageAttachments | null {
+  const cough = peekPendingCough();
+  const pain = peekPendingPain();
+  if (!cough && (!pain || pain.length === 0)) return null;
+
+  const features: FeatureMap = {};
+  const lines: string[] = [];
+
+  if (cough) {
+    // A completed cough screening implies a cough: reuse the manifest's own
+    // `cough` feature instead of inventing a parallel concept.
+    features.cough = true;
+    features.cough_screening = true;
+    features.cough_screening_stub = cough.stub;
+    const indicators = Object.entries(cough.riskIndicators)
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, value]) => `${key.replace(/_/g, ' ')} ${value.toFixed(2)}`)
+      .join(', ');
+    // A stub screening is announced as worthless rather than quietly passed on —
+    // otherwise the model anchors on invented numbers (§17.4).
+    lines.push(
+      cough.stub
+        ? 'I ran the cough screening, but it used a demo model, so its scores mean nothing.'
+        : `I ran the cough screening${indicators ? `; it scored ${indicators}` : ''}.`,
+    );
+  }
+
+  if (pain && pain.length > 0) {
+    const worst = pain.reduce((a, b) => (b.level > a.level ? b : a));
+    features.pain_severity = worst.level * PAIN_LEVEL_TO_SEVERITY;
+    features.pain_points = pain.length;
+    features.pain_regions = pain.map((p) => p.region).join(', ');
+    lines.push(
+      `I marked pain on the body model at ${pain
+        .map((p) => `${p.region} (${p.levelLabel})`)
+        .join(', ')}.`,
+    );
+  }
+
+  return { features, summary: lines.join(' ') };
 }
 
 export default function TriageScreen() {
@@ -95,13 +155,14 @@ export default function TriageScreen() {
         redRationale: t(LANG, 'triage.redRationale'),
         fallbackRationale: t(LANG, 'triage.fallbackRationale'),
       },
+      getAttachments: collectAttachments,
     });
   }
 
   const medReady = medStatus.state.kind === 'downloaded' || medStatus.state.kind === 'loaded';
   const consent = consentRef.current;
 
-  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [streaming, setStreaming] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -112,25 +173,33 @@ export default function TriageScreen() {
 
   const concluded = result !== null;
 
-  // Pain points carried in from the 3D Pain Area screen (peeked once on mount).
+  // Pain points carried in from the 3D Pain Area screen (peeked once on mount,
+  // for the chip only — the orchestrator re-reads them on every turn).
   const [attachedPain] = useState(() => peekPendingPain());
 
-  const persist = useCallback(async (r: TriageResult) => {
-    const cough = peekPendingCough();
-    // Stamp the cough result id onto the session (§8.5) and embed the full
-    // cough object in the payload (§11.1 cough_result). Audio is NEVER sent.
-    const withCough: TriageResult = cough ? { ...r, coughResultId: cough.coughResultId } : r;
-    try {
-      await persistTriageSession(withCough, cough ?? null);
-      if (cough) clearPendingCough();
-      // ponytail: pain points ride along visually + clear on save; backend has
-      // no pain field yet, so nothing extra is posted.
-      clearPendingPain();
-      setSaveState('saved');
-    } catch {
-      setSaveState('unsaved');
-    }
-  }, []);
+  const persist = useCallback(
+    async (r: TriageResult) => {
+      const cough = peekPendingCough();
+      // Stamp the cough result id onto the session (§8.5) and embed the full
+      // cough object in the payload (§11.1 cough_result). Audio is NEVER sent.
+      const withCough: TriageResult = cough ? { ...r, coughResultId: cough.coughResultId } : r;
+      try {
+        // The token getter is what makes this actually save: the POST used to go
+        // out unauthenticated and Django answered 401 every single time.
+        await persistTriageSession(withCough, cough ?? null, () =>
+          getToken({ template: 'backend' }),
+        );
+        if (cough) clearPendingCough();
+        // ponytail: pain points ride along visually + clear on save; backend has
+        // no pain field yet, so nothing extra is posted.
+        clearPendingPain();
+        setSaveState('saved');
+      } catch {
+        setSaveState('unsaved');
+      }
+    },
+    [getToken],
+  );
 
   const acceptConsent = useCallback(() => {
     consentRef.current = { granted: true, declined: false };
@@ -151,6 +220,8 @@ export default function TriageScreen() {
     setBanner(null);
     setInput('');
     setStreaming('');
+    // Streamed prose drives the typing bubble ONLY; the verdict comes from the
+    // gateway's terminal result frame (see triage/llmEngine.ts).
     engine.onToken = (chunk) => setStreaming((prev) => (prev ?? '') + chunk);
 
     let reply: TurnReply;
@@ -161,7 +232,7 @@ export default function TriageScreen() {
       setStreaming(null);
     }
 
-    setBubbles(orch.state.messages.map((m) => ({ ...m })));
+    setTurns(orch.state.messages.map((m) => ({ role: m.role, text: m.text })));
 
     switch (reply.kind) {
       case 'result':
@@ -204,18 +275,14 @@ export default function TriageScreen() {
     [router, result],
   );
 
-  const sendDisabled = !input.trim() || busy || concluded;
-
   return (
     <FrostedCanvas style={{ paddingTop: insets.top }}>
       <ScreenHeader title="" />
 
-      <FlatList
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        data={bubbles}
-        keyExtractor={(_, i) => String(i)}
-        ListHeaderComponent={
+      <ChatThread
+        turns={turns}
+        streaming={streaming}
+        header={
           <View style={styles.intro}>
             {/* The screen's one oversized element (§1 rule 2). */}
             <Greeting>{t(LANG, 'triage.title')}</Greeting>
@@ -224,52 +291,28 @@ export default function TriageScreen() {
             <SafetyNote style={styles.introNote}>{t(LANG, 'triage.disclaimer')}</SafetyNote>
           </View>
         }
-        renderItem={({ item }) =>
-          item.role === 'patient' ? (
-            <UserBubble>{item.text}</UserBubble>
-          ) : (
-            <View style={styles.aiRow}>
-              <AiBubble>{item.text}</AiBubble>
+        footer={
+          result ? (
+            <View style={styles.cardWrap}>
+              <UrgencyCard result={result} onFindDoctor={onFindDoctor} lang={LANG} />
+              {/* A canned verdict — the gateway's keyless fallback, or the local
+                  unparseable-output fallback — is never shown as a model answer. */}
+              {result.usedStub ? (
+                <View style={styles.cardAside}>
+                  <DemoBadge lang={LANG} />
+                </View>
+              ) : null}
+              {saveState === 'unsaved' ? (
+                <View style={styles.cardAside} testID="save-retry-chip">
+                  <SafetyNote>{t(LANG, 'triage.notSaved')}</SafetyNote>
+                  <GhostButton
+                    label={t(LANG, 'triage.saveRetry')}
+                    onPress={() => persist(result)}
+                  />
+                </View>
+              ) : null}
             </View>
-          )
-        }
-        ListFooterComponent={
-          <View>
-            {streaming !== null ? (
-              streaming === '' ? (
-                <View style={styles.aiRow}>
-                  <Glass level="heavy" radii={BUBBLE_RADII}>
-                    <View style={styles.typingPad}>
-                      <ActivityIndicator
-                        testID="typing-indicator"
-                        size="small"
-                        color={colors.muted}
-                      />
-                    </View>
-                  </Glass>
-                </View>
-              ) : (
-                <View style={styles.aiRow}>
-                  <AiBubble>{streaming}</AiBubble>
-                </View>
-              )
-            ) : null}
-
-            {result ? (
-              <View style={styles.cardWrap}>
-                <UrgencyCard result={result} onFindDoctor={onFindDoctor} lang={LANG} />
-                {saveState === 'unsaved' ? (
-                  <View style={styles.saveRetry} testID="save-retry-chip">
-                    <SafetyNote>{t(LANG, 'triage.notSaved')}</SafetyNote>
-                    <GhostButton
-                      label={t(LANG, 'triage.saveRetry')}
-                      onPress={() => persist(result)}
-                    />
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
+          ) : null
         }
       />
 
@@ -297,43 +340,16 @@ export default function TriageScreen() {
         </View>
       ) : null}
 
-      <View style={[styles.composerWrap, { paddingBottom: insets.bottom + 12 }]}>
-        <Glass level="float" radius={radius.glassSoft}>
-          <View style={styles.composerRow}>
-            <Field
-              style={styles.input}
-              value={input}
-              onChangeText={setInput}
-              placeholder={t(LANG, 'triage.inputPlaceholder')}
-              maxLength={MAX_UTTERANCE_CHARS}
-              editable={!concluded}
-              multiline
-            />
-            <Pressable
-              testID="send-btn"
-              accessibilityRole="button"
-              accessibilityLabel="Send"
-              accessibilityState={{ disabled: sendDisabled }}
-              style={[styles.sendBtn, sendDisabled && styles.sendBtnDisabled]}
-              disabled={sendDisabled}
-              onPress={send}
-            >
-              <Svg
-                width={18}
-                height={18}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={sendDisabled ? colors.faint : '#fff'}
-                strokeWidth={2.2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <Path d="M5 12h13M12 5l7 7-7 7" />
-              </Svg>
-            </Pressable>
-          </View>
-        </Glass>
-      </View>
+      <ChatComposer
+        value={input}
+        onChangeText={setInput}
+        onSend={send}
+        placeholder={t(LANG, 'triage.inputPlaceholder')}
+        maxLength={MAX_UTTERANCE_CHARS}
+        disabled={concluded}
+        busy={busy}
+        style={{ paddingBottom: insets.bottom + 12 }}
+      />
 
       <ConsentPrompt
         visible={!online && medReady && !consent.granted && !consent.declined && !concluded}
@@ -354,49 +370,15 @@ export default function TriageScreen() {
   );
 }
 
-/** Assistant bubble corners (§5) — reused by the typing indicator. */
-const BUBBLE_RADII = {
-  topLeft: radius.bubble,
-  topRight: radius.bubble,
-  bottomLeft: 8,
-  bottomRight: radius.bubble,
-} as const;
-
 const styles = StyleSheet.create({
-  list: { flex: 1 },
-  listContent: { paddingHorizontal: sizes.screenHPad, paddingBottom: 12, gap: 11 },
-
-  intro: { paddingTop: 4, paddingBottom: space.section },
+  intro: { paddingBottom: space.section },
   introNote: { marginTop: space.labelWide },
 
-  aiRow: { alignSelf: 'flex-start', maxWidth: '88%' },
-  typingPad: { paddingVertical: 17, paddingHorizontal: 20 },
-
-  // UrgencyCard carries its own 16px horizontal margin, so cancel the list's
+  // UrgencyCard carries its own 16px horizontal margin, so cancel the thread's
   // padding here rather than restyling a component outside this screen.
   cardWrap: { marginTop: space.section, marginHorizontal: -sizes.screenHPad, gap: 11 },
-  saveRetry: { marginHorizontal: 16, gap: 11 },
+  cardAside: { marginHorizontal: 16, gap: 11 },
 
   painChipRow: { paddingHorizontal: sizes.screenHPad, paddingBottom: 10 },
   banner: { paddingHorizontal: sizes.screenHPad, paddingBottom: 10, gap: 11 },
-
-  composerWrap: { paddingHorizontal: sizes.screenHPad, paddingTop: 8 },
-  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 9, padding: 8 },
-  input: {
-    flex: 1,
-    maxHeight: 120,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    paddingHorizontal: 10,
-    fontSize: 15,
-  },
-  sendBtn: {
-    width: sizes.hit,
-    height: sizes.hit,
-    borderRadius: sizes.hit / 2,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendBtnDisabled: { backgroundColor: 'rgba(255,255,255,0.45)' },
 });

@@ -1,8 +1,7 @@
-export type UploadedFile = { name: string; size: string };
-export const uploadedFiles: UploadedFile[] = [
-  { name: 'File name.....ipsum.pdf', size: '12MB' },
-  { name: 'File name.....ipsum.pdf', size: '12MB' },
-];
+// `uploadedFiles` / `uploadedDocs` are gone: the report screens now list the
+// documents the patient actually added (app/(patient)/reports.tsx keeps that list
+// locally — there is no document endpoint on the Django API), so placeholder
+// "File name.....ipsum.pdf" rows no longer stand in for a medical record.
 
 export const recentSearch: string[] = ['Dental Care', 'General Physician', 'Eye Care', 'Neurologist'];
 
@@ -58,9 +57,3 @@ export const painLevels: PainLevel[] = [
     scale: p.st === 'lime' ? 1.12 : 1,
     z: p.st === 'lime' ? 2 : 1 };
 });
-
-export type UploadedDoc = { label: string };
-export const uploadedDocs: UploadedDoc[] = [
-  { label: 'Bill for surgery' },
-  { label: 'Chief complaint' },
-];

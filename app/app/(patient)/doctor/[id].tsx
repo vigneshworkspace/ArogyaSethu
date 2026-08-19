@@ -116,14 +116,20 @@ export default function DoctorDetailScreen() {
   const activeDay = selectedDay && byDay.has(selectedDay) ? selectedDay : days[0] ?? null;
   const daySlots = activeDay ? byDay.get(activeDay) ?? [] : [];
 
-  // Booking flows through the payment screen first (booking -> payment). The
-  // chosen doctor + slot ride along as params; the demo payment screen confirms
-  // and lands the user on their appointments. "Video call now" stays instant.
+  // Booking flows through the payment screen first (booking -> payment), which
+  // is where POST /api/appointments/ (kind: 'scheduled') runs and the slot is
+  // reserved — nothing is booked here. Doctor, slot and the triage session ride
+  // along as params so payment can re-read them and keep the triage linkage.
+  // "Video call now" skips payment and books instantly.
   const onBook = () => {
     if (selectedSlot == null || !doctor) return;
     router.push({
       pathname: '/(patient)/payment',
-      params: { doctorId: String(doctor.id), slotId: String(selectedSlot) },
+      params: {
+        doctorId: String(doctor.id),
+        slotId: String(selectedSlot),
+        triageSessionUuid: uuid ?? '',
+      },
     });
   };
 
@@ -254,14 +260,16 @@ export default function DoctorDetailScreen() {
         level="soft"
         radii={{ topLeft: radius.glass, topRight: radius.glass, bottomLeft: 0, bottomRight: 0 }}>
         <View style={[styles.bottomSection, { paddingBottom: Math.max(space.glass, insets.bottom) }]}>
+          {/* `booking` belongs to the instant-video call, not to this button —
+              this one only navigates, so it never shows a booking spinner. */}
           <InkButton
-            label={booking ? 'Booking…' : 'Book appointment'}
+            label="Book appointment"
             disabled={selectedSlot == null || offline || booking}
             onPress={onBook}
             accessibilityLabel="Book appointment"
           />
           <GhostButton
-            label="Video call now"
+            label={booking ? 'Starting…' : 'Video call now'}
             disabled={offline || booking}
             onPress={onVideoNow}
             accessibilityLabel="Start a video call now"

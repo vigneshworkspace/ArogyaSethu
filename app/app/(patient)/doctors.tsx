@@ -13,9 +13,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { useDoctorsApi } from '@/api/doctors';
+import { canonicalSpeciality, DOCTOR_SPECIALITIES, useDoctorsApi } from '@/api/doctors';
 import { formatLocal } from '@/api/time';
 import type { DoctorMatchDto } from '@/api/types';
+import { DemoBadge } from '@/components/DemoBadge';
 import { PortalTabBar } from '@/components/PortalTabBar';
 import { patientTabs } from '@/components/patientTabs';
 import { StaleBanner } from '@/components/StaleBanner';
@@ -38,18 +39,11 @@ import { cacheKeys, OfflineNoCacheError, readWithCache } from '@/sync/readThroug
 import { useIsOnline } from '@/sync/useConnectivity';
 import { colors, font, radius, sizes, space } from '@/theme/tokens';
 
-const SPECIALTIES = [
-  'General Practitioner',
-  'Cardiologist',
-  'Neurologist',
-  'Pediatrician',
-  'Dermatologist',
-  'Orthopedic Surgeon',
-  'Oncologist',
-  'Gastroenterologist',
-  'Gynecologist',
-  'Psychiatrist',
-];
+// The chip vocabulary is the directory's own (`DOCTOR_SPECIALITIES` in
+// src/api/doctors.ts), because `?speciality=` filters EXACT server-side: a chip
+// the backend has never heard of can only ever render an empty list. Chips seen
+// in a live unfiltered response are folded in below, so a directory that grows
+// past the seed list still gets chips.
 
 // Persisted last-used location filter (Task 2). Stored via src/lib/persist so it
 // survives reloads on web and falls back to memory elsewhere.
@@ -89,8 +83,25 @@ export default function DoctorsScreen() {
   const connectivityOnline = useIsOnline();
   const isOnline = ENV.DEMO_BYPASS || connectivityOnline;
 
+  // Specialities observed in a live unfiltered response — the truth about what
+  // the directory holds, used to widen both the chip list and the hint mapping.
+  const [seen, setSeen] = useState<string[]>([]);
+  const known = useMemo(
+    () => Array.from(new Set<string>([...DOCTOR_SPECIALITIES, ...seen])),
+    [seen],
+  );
+
+  // The triage / report screens emit their own vocabulary ("General Physician",
+  // "Orthopedic", "Pulmonologist"). Map it onto a value the backend actually has;
+  // an unmappable hint falls back to "All" with a note, never a zero-result list.
   const hint = specialtyHint ? String(specialtyHint) : '';
-  const [speciality, setSpeciality] = useState<string>(hint || 'All');
+  const mappedHint = hint ? canonicalSpeciality(hint, known) : null;
+  // `null` = the user has not picked a chip yet, so the mapped hint still leads.
+  // Written this way the selection follows a hint that only becomes mappable once
+  // `seen` reveals a speciality outside the seed list — no effect, no re-entry
+  // (an unfiltered fetch is the only one that updates `seen`).
+  const [picked, setPicked] = useState<string | null>(null);
+  const speciality = picked ?? mappedHint ?? 'All';
   // Prefill the last-used city + pincode filter (read once, synchronously).
   const [city, setCity] = useState<string>(() => getJson<SavedFilter>(FILTER_STORAGE_KEY, EMPTY_FILTER).city);
   const [pincode, setPincode] = useState<string>(() => getJson<SavedFilter>(FILTER_STORAGE_KEY, EMPTY_FILTER).pincode);
@@ -101,12 +112,7 @@ export default function DoctorsScreen() {
   const [fromCache, setFromCache] = useState(false);
   const [noCache, setNoCache] = useState(false); // offline + nothing cached yet
 
-  // A specialtyHint not in the canonical list still shows as an active chip.
-  const chips = useMemo(() => {
-    const base = ['All', ...SPECIALTIES];
-    if (hint && !base.includes(hint)) return ['All', hint, ...SPECIALTIES];
-    return base;
-  }, [hint]);
+  const chips = useMemo(() => ['All', ...known], [known]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -126,6 +132,11 @@ export default function DoctorsScreen() {
       setDoctors(res.data);
       setFetchedAt(res.fetchedAt);
       setFromCache(res.fromCache);
+      // Only an unfiltered response describes the whole directory.
+      if (speciality === 'All') {
+        const found = Array.from(new Set(res.data.map((d) => d.speciality))).sort();
+        setSeen((prev) => (prev.join('|') === found.join('|') ? prev : found));
+      }
       // Remember the last-used location filter for next visit.
       setJson<SavedFilter>(FILTER_STORAGE_KEY, { city: cityQ, pincode: pincodeQ });
     } catch (e) {
@@ -160,7 +171,7 @@ export default function DoctorsScreen() {
       {/* Speciality chips */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chipRowInner}>
         {chips.map((c) => (
-          <FilterChip key={c} label={c} active={speciality === c} onPress={() => setSpeciality(c)} />
+          <FilterChip key={c} label={c} active={speciality === c} onPress={() => setPicked(c)} />
         ))}
       </ScrollView>
 
@@ -196,6 +207,17 @@ export default function DoctorsScreen() {
           <SafetyNote>You&apos;re offline — booking a doctor needs an internet connection.</SafetyNote>
         </View>
       ) : null}
+
+      {/* An unmappable hint is stated, not silently swallowed into an empty list. */}
+      {hint && !mappedHint && speciality === 'All' ? (
+        <View style={styles.bannerWrap}>
+          <SafetyNote>
+            No {hint} is listed in this directory — showing all doctors instead.
+          </SafetyNote>
+        </View>
+      ) : null}
+
+      {ENV.DEMO_BYPASS ? <View style={styles.bannerWrap}><DemoBadge /></View> : null}
 
       {loading ? (
         <ActivityIndicator style={styles.spinner} size="large" color={colors.ink} />

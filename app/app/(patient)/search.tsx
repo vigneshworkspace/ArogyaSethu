@@ -1,47 +1,160 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+// Search — Frosted Care. §7 order: the 40px greeting (the one big thing) → the
+// search field → the matching doctors as the one primary list block on glass.
+//
+// Everything here is the real directory. `GET /api/doctors/match/` takes no
+// free-text parameter (clinical/views.py only filters speciality/city/pincode),
+// so the whole server-RANKED list is read once through the same cache key
+// doctors.tsx uses and then narrowed locally — filtering keeps the server's
+// order, which callers must not re-sort. Recent searches are this device's own
+// history via src/lib/persist: empty until the user actually searches, never
+// seeded with examples. There is no hospital endpoint, so there is no hospital
+// section.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Path, Circle } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
-import { recentSearch, specialists, hospitals } from '../../src/data/patient-mock-screens';
+
+import { canonicalSpeciality, useDoctorsApi } from '@/api/doctors';
+import { formatLocal } from '@/api/time';
+import type { DoctorMatchDto } from '@/api/types';
+import { DemoBadge } from '@/components/DemoBadge';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { StaleBanner } from '@/components/StaleBanner';
 import {
-  Avatar,
   BodyText,
+  CardTitle,
+  Chip,
   Field,
   FrostedCanvas,
   Glass,
   Greeting,
+  Hairline,
   Meta,
+  SafetyNote,
   SectionLabel,
 } from '@/components/frosted';
-import { colors, font, radius, serviceTints, sizes, space } from '@/theme/tokens';
+import { ENV } from '@/config/env';
+import { getJson, setJson } from '@/lib/persist';
+import { cacheKeys, OfflineNoCacheError, readWithCache } from '@/sync/readThrough';
+import { useIsOnline } from '@/sync/useConnectivity';
+import { colors, font, radius, sizes, space } from '@/theme/tokens';
+
+// This device's own search history — nothing is pre-populated.
+const RECENTS_KEY = 'patient.search.recents';
+const RECENTS_MAX = 8;
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { matchDoctors } = useDoctorsApi();
+
+  // Demo mode has no backend but the request layer answers with fixtures, so it
+  // counts as "online with data" for the cache read and for opening a doctor.
+  const connectivityOnline = useIsOnline();
+  const isOnline = ENV.DEMO_BYPASS || connectivityOnline;
+
   const [query, setQuery] = useState('');
-  const [recents, setRecents] = useState<string[]>(recentSearch);
+  const [recents, setRecents] = useState<string[]>(() => getJson<string[]>(RECENTS_KEY, []));
+  const [all, setAll] = useState<DoctorMatchDto[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+  const [fromCache, setFromCache] = useState(false);
+  const [noCache, setNoCache] = useState(false); // offline + nothing cached yet
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setNoCache(false);
+    try {
+      // Same key as the unfiltered doctors.tsx fetch — one cached directory.
+      const res = await readWithCache<DoctorMatchDto[]>(cacheKeys.doctorsMatch('All', '', ''), () =>
+        matchDoctors({}),
+      );
+      setAll(res.data);
+      setFetchedAt(res.fetchedAt);
+      setFromCache(res.fromCache);
+    } catch (e) {
+      if (e instanceof OfflineNoCacheError) {
+        setAll(null);
+        setFromCache(false);
+        setNoCache(true);
+      } else {
+        setError('Could not load the doctor directory. Tap to retry.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [matchDoctors]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const persistRecents = (next: string[]) => {
+    setRecents(next);
+    setJson<string[]>(RECENTS_KEY, next);
+  };
+
+  /** Record a term the user actually searched for (most recent first). */
+  const remember = (raw: string) => {
+    const term = raw.trim();
+    if (!term) return;
+    const next = [term, ...recents.filter((r) => r.toLowerCase() !== term.toLowerCase())].slice(0, RECENTS_MAX);
+    persistRecents(next);
+  };
 
   const q = query.trim().toLowerCase();
-  const matches = (s: string) => s.toLowerCase().includes(q);
-  const filteredRecents = q ? recents.filter(matches) : recents;
-  const filteredSpecialists = q
-    ? specialists.filter((s) => matches(s.name) || matches(s.spec))
-    : specialists;
-  const filteredHospitals = q ? hospitals.filter((h) => matches(h.name) || matches(h.addr)) : hospitals;
 
-  const openDoctors = (specialtyHint?: string) =>
-    router.push({ pathname: '/(patient)/doctors', params: { specialtyHint: specialtyHint ?? '' } });
+  // Specialities the directory actually holds — the vocabulary the shared
+  // canonicaliser is matched against, so typing "General Physician" still finds
+  // a "General Practitioner".
+  const specialities = useMemo(
+    () => Array.from(new Set((all ?? []).map((d) => d.speciality))),
+    [all],
+  );
+  const canonical = useMemo(
+    () => (q ? canonicalSpeciality(q, specialities) : null),
+    [q, specialities],
+  );
+
+  const results = useMemo(() => {
+    if (!all) return [];
+    if (!q) return all;
+    return all.filter(
+      (d) =>
+        d.name.toLowerCase().includes(q) ||
+        d.speciality.toLowerCase().includes(q) ||
+        d.hospitalName.toLowerCase().includes(q) ||
+        d.city.toLowerCase().includes(q) ||
+        (canonical !== null && d.speciality === canonical),
+    );
+  }, [all, q, canonical]);
+
+  const openDoctor = (d: DoctorMatchDto) => {
+    if (!isOnline) return; // Booking needs a live connection.
+    remember(query);
+    router.push({ pathname: '/(patient)/doctor/[id]', params: { id: String(d.id) } });
+  };
+
+  const retry = (
+    <Pressable
+      style={styles.retryWrap}
+      onPress={load}
+      accessibilityRole="button"
+      accessibilityLabel="Retry loading the doctor directory">
+      <SafetyNote>
+        {error ?? 'You’re offline and no saved results are available. Tap to retry.'}
+      </SafetyNote>
+    </Pressable>
+  );
 
   return (
     <FrostedCanvas style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-
       <ScreenHeader title="" />
 
-      <ScrollView style={styles.content} contentContainerStyle={styles.scrollInner}>
-
+      <ScrollView style={styles.content} contentContainerStyle={styles.scrollInner} keyboardShouldPersistTaps="handled">
         {/* The screen's one oversized element (§1 rule 2). */}
         <Greeting style={styles.hero}>Search</Greeting>
 
@@ -54,10 +167,12 @@ export default function SearchScreen() {
             </Svg>
             <Field
               style={styles.searchInput}
-              placeholder="Search Doctor or Hospital"
-              accessibilityLabel="Search Doctor or Hospital"
+              placeholder="Doctor, speciality or hospital"
+              accessibilityLabel="Search by doctor, speciality or hospital"
               value={query}
               onChangeText={setQuery}
+              onSubmitEditing={() => remember(query)}
+              returnKeyType="search"
               autoFocus
             />
             {query.length > 0 && (
@@ -74,13 +189,19 @@ export default function SearchScreen() {
           </View>
         </Glass>
 
-        {/* Recent Search */}
-        {filteredRecents.length > 0 && (
+        {fromCache && fetchedAt ? <StaleBanner fetchedAt={fetchedAt} /> : null}
+        {!isOnline && !noCache ? (
+          <SafetyNote>You&apos;re offline — booking a doctor needs an internet connection.</SafetyNote>
+        ) : null}
+        {ENV.DEMO_BYPASS ? <DemoBadge /> : null}
+
+        {/* Recent searches — this device's history, so absent until it exists. */}
+        {recents.length > 0 && (
           <>
             <View style={styles.sectionHeader}>
-              <SectionLabel style={styles.sectionTitle}>Recent Search</SectionLabel>
+              <SectionLabel style={styles.sectionTitle}>Recent searches</SectionLabel>
               <Pressable
-                onPress={() => setRecents([])}
+                onPress={() => persistRecents([])}
                 accessibilityRole="button"
                 accessibilityLabel="Clear all recent searches"
                 style={styles.linkButton}>
@@ -88,8 +209,8 @@ export default function SearchScreen() {
               </Pressable>
             </View>
             <View style={styles.recentChips}>
-              {filteredRecents.map((s, i) => (
-                <View key={i} style={styles.chip}>
+              {recents.map((s) => (
+                <View key={s} style={styles.chip}>
                   <Pressable
                     onPress={() => setQuery(s)}
                     accessibilityRole="button"
@@ -98,7 +219,7 @@ export default function SearchScreen() {
                     <Meta style={styles.chipText}>{s}</Meta>
                   </Pressable>
                   <Pressable
-                    onPress={() => setRecents((r) => r.filter((x) => x !== s))}
+                    onPress={() => persistRecents(recents.filter((x) => x !== s))}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${s} from recent searches`}
                     style={styles.chipClose}>
@@ -112,83 +233,51 @@ export default function SearchScreen() {
           </>
         )}
 
-        {/* Recently Searched Specialist */}
-        <View style={[styles.sectionHeader, styles.sectionHeaderTop]}>
-          <SectionLabel style={styles.sectionTitle}>Recently Searched Specialist</SectionLabel>
-          <Pressable
-            onPress={() => openDoctors()}
-            accessibilityRole="button"
-            accessibilityLabel="View all specialists"
-            style={styles.linkButton}>
-            <Text style={styles.sectionLink}>View All</Text>
-          </Pressable>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.specialistsScroll}>
-          {filteredSpecialists.map((s, i) => (
-            <Pressable
-              key={i}
-              style={styles.specialistCard}
-              onPress={() => openDoctors(s.spec)}
-              accessibilityRole="button"
-              accessibilityLabel={`${s.name}, ${s.spec}`}>
-              <Avatar initials={s.initials} size={52} style={styles.specialistAvatar} />
-              <BodyText medium numberOfLines={1}>{s.name}</BodyText>
-              <Meta numberOfLines={1} style={styles.specialistSpec}>{s.spec}</Meta>
-              <View style={styles.specialistRating}>
-                <Svg width={12} height={12} viewBox="0 0 24 24" fill={colors.warn} stroke={colors.warn} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                </Svg>
-                <Text style={styles.specialistRatingText}>{s.rating}</Text>
-              </View>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        {/* Recently Searched Hospital */}
-        <View style={[styles.sectionHeader, styles.sectionHeaderTop]}>
-          <SectionLabel style={styles.sectionTitle}>Recently Searched Hospital</SectionLabel>
-          <Pressable
-            onPress={() => openDoctors()}
-            accessibilityRole="button"
-            accessibilityLabel="View all hospitals"
-            style={styles.linkButton}>
-            <Text style={styles.sectionLink}>View All</Text>
-          </Pressable>
-        </View>
-        <View style={styles.hospitalList}>
-          {filteredHospitals.map((h, i) => (
-            <Pressable
-              key={i}
-              style={styles.hospitalRow}
-              onPress={() => openDoctors()}
-              accessibilityRole="button"
-              accessibilityLabel={h.name}>
-              <LinearGradient colors={serviceTints.records.tile} start={{x:0, y:0}} end={{x:0.6, y:1}} style={styles.hospitalIconBadge}>
-                 <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={serviceTints.records.icon} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-                    <Path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01M12 10h.01"/>
-                 </Svg>
-              </LinearGradient>
-              <View style={styles.hospitalInfo}>
-                <BodyText medium numberOfLines={1}>{h.name}</BodyText>
-                <View style={styles.hospitalMetaRow}>
-                   <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <Path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                      <Circle cx={12} cy={10} r={3}/>
-                   </Svg>
-                   <Meta style={styles.hospitalMetaText} numberOfLines={1}>{h.addr}</Meta>
+        {loading ? (
+          <ActivityIndicator style={styles.spinner} size="large" color={colors.ink} />
+        ) : error || noCache ? (
+          retry
+        ) : results.length === 0 ? (
+          <View style={styles.center}>
+            <BodyText style={styles.emptyText}>
+              {q ? `No doctors match “${query.trim()}”` : 'No doctors in the directory yet'}
+            </BodyText>
+          </View>
+        ) : (
+          <>
+            <SectionLabel style={styles.resultsLabel}>{q ? 'Results' : 'All doctors'}</SectionLabel>
+            <Glass level="heavy" padding={space.glass}>
+              {results.map((d, i) => (
+                <View key={d.id}>
+                  {i > 0 ? <Hairline soft style={styles.rowRule} /> : null}
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.row,
+                      !isOnline && styles.rowDisabled,
+                      pressed && isOnline ? styles.rowPressed : null,
+                    ]}
+                    onPress={() => openDoctor(d)}
+                    disabled={!isOnline}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${d.name}, ${d.speciality}`}
+                    accessibilityState={{ disabled: !isOnline }}>
+                    <View style={styles.rowHead}>
+                      <CardTitle small style={styles.rowName}>{d.name}</CardTitle>
+                      <Meta>Rated {d.rating}</Meta>
+                    </View>
+                    <Meta style={styles.rowMeta}>{d.speciality}</Meta>
+                    <Meta style={styles.rowMeta} numberOfLines={1}>
+                      {d.hospitalName} · {d.city}
+                    </Meta>
+                    <Chip tone={d.nextFreeSlot ? 'ok' : 'mute'} style={styles.rowChip}>
+                      {d.nextFreeSlot ? `Next free: ${formatLocal(d.nextFreeSlot.startsAt)}` : 'No slots available'}
+                    </Chip>
+                  </Pressable>
                 </View>
-                <View style={styles.hospitalMetaRow}>
-                   <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <Circle cx={12} cy={12} r={10}/>
-                      <Path d="M12 6v6l4 2"/>
-                   </Svg>
-                   <Meta style={styles.hospitalMetaText}>{h.meta}</Meta>
-                </View>
-              </View>
-            </Pressable>
-          ))}
-        </View>
-
+              ))}
+            </Glass>
+          </>
+        )}
       </ScrollView>
     </FrostedCanvas>
   );
@@ -212,12 +301,11 @@ const styles = StyleSheet.create({
   },
 
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  sectionHeaderTop: { marginTop: space.major },
   sectionTitle: { flex: 1, marginBottom: 0 },
   linkButton: { minHeight: sizes.hit, justifyContent: 'center', paddingLeft: 12 },
   sectionLink: { fontFamily: font.bodyMed, fontSize: 13, color: colors.accentInk },
 
-  recentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: space.label },
+  recentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: space.label, marginBottom: space.major },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -232,32 +320,19 @@ const styles = StyleSheet.create({
   chipText: { color: colors.ink },
   chipClose: { width: sizes.hit, height: sizes.hit, alignItems: 'center', justifyContent: 'center' },
 
-  specialistsScroll: { gap: 11, paddingTop: space.label, paddingRight: sizes.screenHPad },
-  specialistCard: {
-    width: 118,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: colors.rim,
-    backgroundColor: 'rgba(255,255,255,0.5)',
-    padding: 13,
-  },
-  specialistAvatar: { alignSelf: 'center', marginBottom: 12 },
-  specialistSpec: { marginTop: 1 },
-  specialistRating: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 9 },
-  specialistRatingText: { fontFamily: font.bodySemi, fontSize: 11.5, color: colors.warnInk },
+  spinner: { marginTop: space.major },
+  // The note stretches to the column width; the empty line is centred text.
+  retryWrap: { paddingTop: space.major },
+  center: { paddingTop: space.major },
+  emptyText: { color: colors.body, textAlign: 'center' },
 
-  hospitalList: { marginTop: space.label },
-  hospitalRow: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 12, minHeight: sizes.hit },
-  hospitalIconBadge: {
-    width: 54,
-    height: 54,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: colors.rim,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hospitalInfo: { flex: 1, minWidth: 0, gap: 4 },
-  hospitalMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  hospitalMetaText: { flex: 1 },
+  resultsLabel: { marginTop: space.label },
+  row: { paddingVertical: 16 },
+  rowRule: { marginHorizontal: -space.glass },
+  rowDisabled: { opacity: 0.55 },
+  rowPressed: { opacity: 0.75 },
+  rowHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowName: { flex: 1 },
+  rowMeta: { marginTop: 4 },
+  rowChip: { marginTop: 10 },
 });

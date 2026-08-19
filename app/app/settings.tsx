@@ -5,17 +5,32 @@
 // a panel per row: preferences and on-device models share it, separated by
 // hairlines, each row a 15px/500 title over a 13px `colors.body` description.
 //
-// The notifications toggle is INK when on (never green). The unsynced-outbox
-// warning is a <SafetyNote> (4px #D98C7F bar) rather than the old amber panel,
-// and Sign out is a <GhostButton> — destructive actions are never a red fill (§8).
+// This screen is reached by EVERY role (admin dashboard gear, patient profile),
+// so the identity in the hero comes from useMe() — the live Django
+// /api/auth/me/ user — and nothing here may hardcode a name. It previously
+// greeted every account as one demo doctor. Because it fetches, it carries all
+// three states: placeholder while loading, a visible <SafetyNote> + Retry on
+// failure, never a plausible-looking stand-in identity.
+//
+// The unsynced-outbox warning is a <SafetyNote> (4px #D98C7F bar) rather than
+// the old amber panel, and Sign out is a <GhostButton> — destructive actions are
+// never a red fill (§8).
+//
+// There is deliberately NO notifications toggle: the only notification store in
+// the app is the in-memory, patient-group-scoped NotificationsProvider, which
+// has no enable/disable concept and is not even mounted around this route. A
+// switch here could animate but could not change anything, so it is gone rather
+// than fake. Re-add it when a provider exists that can honour it.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, Alert } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useClerk } from '@clerk/clerk-expo';
 import { useRouter } from 'expo-router';
 import * as Device from 'expo-device';
 import { useModelStatuses } from '@/models/manager';
+import { useMe } from '@/api/useMe';
+import { DemoBadge } from '@/components/DemoBadge';
 import { ModelSlotRow } from '@/components/ModelSlotRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { getUnsyncedCount, retryFailed, subscribeOutbox } from '@/sync/outbox';
@@ -33,7 +48,7 @@ import {
   SafetyNote,
   SectionLabel,
 } from '@/components/frosted';
-import { colors, radius, sizes, space, type } from '@/theme/tokens';
+import { colors, sizes, space, type } from '@/theme/tokens';
 
 // Native language names for the Language row. No global i18n state exists yet
 // (the app hardcodes 'en'), so selection is local to this screen for now.
@@ -43,24 +58,18 @@ const LANG_LABELS: Record<Lang, string> = {
   ml: 'മലയാളം', pa: 'ਪੰਜਾਬੀ', as: 'অসমীয়া',
 };
 
-const PROFILE_NAME = 'Dr. Alexander Bennett';
-const PROFILE_EMAIL = 'bennett@arogyasethu.health';
-
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { signOut } = ENV.DEMO_BYPASS ? { signOut: async () => {} } : useClerk();
   const router = useRouter();
   const modelStatuses = useModelStatuses();
+  const { me, loading: meLoading, error: meError, retry: retryMe } = useMe();
   const deviceMb = Math.round((Device.totalMemory ?? 0) / (1024 * 1024));
   const [unsynced, setUnsynced] = useState(0);
   const [lang, setLang] = useState<Lang>('en');
-  const [notificationsOn, setNotificationsOn] = useState(true);
 
   const cycleLanguage = () =>
     setLang((prev) => LANGS[(LANGS.indexOf(prev) + 1) % LANGS.length]);
-
-  const openProfile = () =>
-    Alert.alert('Account', `${PROFILE_NAME}\n${PROFILE_EMAIL}`);
 
   useEffect(() => {
     const refresh = () => {
@@ -83,19 +92,37 @@ export default function SettingsScreen() {
         style={styles.content}
         contentContainerStyle={[styles.scrollInner, { paddingBottom: insets.bottom + 48 }]}
         showsVerticalScrollIndicator={false}>
-        {/* ── the ONE oversized element ────────────────────────────── */}
-        <Pressable
-          style={styles.profileRow}
-          accessibilityRole="button"
-          accessibilityLabel={`Account: ${PROFILE_NAME}, ${PROFILE_EMAIL}`}
-          onPress={openProfile}>
+        {/* ── the ONE oversized element: the live account ──────────── */}
+        <View style={styles.profileRow}>
           <View style={styles.profileText}>
             <SectionLabel>Account</SectionLabel>
-            <Greeting>{PROFILE_NAME}</Greeting>
-            <Meta style={styles.profileEmail}>{PROFILE_EMAIL}</Meta>
+            {/* Placeholders name their own state — never a stand-in person. */}
+            <Greeting numberOfLines={2}>
+              {me ? me.name : meLoading ? 'Loading…' : 'Your account'}
+            </Greeting>
+            <Meta style={styles.profileEmail} numberOfLines={1}>
+              {me ? me.email : meLoading ? 'Fetching your details' : 'Email unavailable'}
+            </Meta>
           </View>
-          <Avatar initials="AB" size={46} />
-        </Pressable>
+          <Avatar initials={me?.initials ?? '—'} size={46} />
+        </View>
+
+        {/* Load failure is visible and retryable; `detail` is rendered verbatim
+            because it is the server's own reason (offline, 401, 5xx). */}
+        {meError ? (
+          <View style={styles.accountError}>
+            <SafetyNote>{`Could not load your account — ${meError.detail}`}</SafetyNote>
+            <GhostButton label="Retry" onPress={retryMe} style={styles.retryBtn} />
+          </View>
+        ) : null}
+
+        {/* DEMO_BYPASS synthesises the identity above locally (useMe never calls
+            Django), so it must be labelled as demo like every other stub. */}
+        {ENV.DEMO_BYPASS ? (
+          <View style={styles.accountError}>
+            <DemoBadge />
+          </View>
+        ) : null}
 
         {/* ── one glass panel for the whole list ──────────────────── */}
         <Glass level="soft" padding={space.glass}>
@@ -121,27 +148,6 @@ export default function SettingsScreen() {
           </Pressable>
 
           <Hairline soft />
-
-          <View style={styles.row}>
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-              <Path d="M13.7 21a2 2 0 0 1-3.4 0" />
-            </Svg>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>Notifications</Text>
-              <Text style={styles.rowDesc}>Appointment reminders and results</Text>
-            </View>
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityLabel="Notifications"
-              accessibilityState={{ checked: notificationsOn }}
-              onPress={() => setNotificationsOn((v) => !v)}
-              style={styles.toggleHit}>
-              <View style={[styles.toggle, notificationsOn ? styles.toggleOn : styles.toggleOff]}>
-                <View style={styles.toggleKnob} />
-              </View>
-            </Pressable>
-          </View>
 
           <SectionLabel style={styles.groupLabel}>AI models · on device</SectionLabel>
           {modelStatuses.map((m, i) => (
@@ -189,6 +195,7 @@ const styles = StyleSheet.create({
   },
   profileText: { flex: 1, minWidth: 0 },
   profileEmail: { marginTop: 8 },
+  accountError: { marginTop: -space.label, marginBottom: space.section },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 14, minHeight: sizes.hit },
   rowText: { flex: 1, minWidth: 0 },
@@ -197,12 +204,6 @@ const styles = StyleSheet.create({
   rowValue: { ...type.meta, fontSize: 13 },
 
   groupLabel: { marginTop: space.major },
-
-  toggleHit: { width: sizes.hit, height: sizes.hit, alignItems: 'flex-end', justifyContent: 'center' },
-  toggle: { width: 46, height: 27, borderRadius: radius.pill, padding: 3, justifyContent: 'center' },
-  toggleOn: { backgroundColor: colors.ink, alignItems: 'flex-end' },
-  toggleOff: { backgroundColor: 'rgba(29,26,40,0.14)', alignItems: 'flex-start' },
-  toggleKnob: { width: 21, height: 21, borderRadius: 10.5, backgroundColor: '#FFFFFF' },
 
   unsyncedWrap: { marginTop: space.section },
   retryBtn: { alignSelf: 'flex-start', marginTop: space.label },

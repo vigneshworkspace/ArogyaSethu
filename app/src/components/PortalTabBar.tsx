@@ -11,7 +11,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePathname, useRouter } from 'expo-router';
+import { useNavigation, usePathname, useRouter } from 'expo-router';
 
 import { colors, font, radius, sizes } from '@/theme/tokens';
 import { FrostedScrim, Glass } from '@/components/frosted';
@@ -19,6 +19,7 @@ import { FrostedScrim, Glass } from '@/components/frosted';
 export interface TabItem {
   key: string;
   label: string;
+  /** Group-qualified href of a tab ROOT, e.g. "/(patient)/doctors" or "/(patient)". */
   route: string;
   icon: (color: string) => React.ReactNode;
 }
@@ -29,11 +30,43 @@ export interface TabItem {
 // the active check compares like-for-like; navigation still uses the raw route.
 const stripGroups = (p: string) => p.replace(/\/?\([^)]+\)/g, '') || '/';
 
+// The Stack route name behind a tab href, so a tab press can tell "already in
+// this stack" from "not visited yet": "/(patient)/doctors" → "doctors",
+// "/(patient)" → "index" (expo-router's name for a group's index file).
+const routeNameOf = (route: string) => stripGroups(route).replace(/^\//, '') || 'index';
+
 export function PortalTabBar({ items }: { items: TabItem[] }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const navigation = useNavigation();
   const pathname = usePathname();
   const bottom = Math.max(18, insets.bottom + 4);
+
+  // Every portal here is a plain <Stack>, not a <Tabs>, so tab switching has to
+  // emulate tab back-behaviour by hand.
+  //
+  // This used to be router.replace(), which overwrites the entry it stands on:
+  // switching away from a portal's home erased that home, leaving the new tab
+  // root as the only entry in the stack. canGoBack() then returns false there,
+  // so <ScreenHeader>'s back falls through to `router.replace('/')` and throws
+  // the user out of the portal to the root redirect — and tapping Home from a
+  // stack that already had home underneath pushed a SECOND home on top of it,
+  // so back from home went to home.
+  //
+  // Instead: pop back to the tab root when it is already in this stack, push it
+  // when it is not. Tab roots therefore never stack up more than once each
+  // (depth stays bounded by the tab count), back from a tab root walks down to
+  // the portal home instead of out of the portal, and a detail screen pushed
+  // after a tab switch still returns to the tab it was opened from.
+  const goToTab = (route: string) => {
+    const name = routeNameOf(route);
+    const inStack = navigation.getState()?.routes.some((r) => r.name === name) ?? false;
+    if (inStack) {
+      router.dismissTo(route as never);
+    } else {
+      router.push(route as never);
+    }
+  };
 
   return (
     <>
@@ -65,7 +98,7 @@ export function PortalTabBar({ items }: { items: TabItem[] }) {
               return (
                 <Pressable
                   key={it.key}
-                  onPress={() => router.replace(it.route as never)}
+                  onPress={() => goToTab(it.route)}
                   accessibilityRole="button"
                   accessibilityLabel={it.label}
                   accessibilityState={{ selected: false }}

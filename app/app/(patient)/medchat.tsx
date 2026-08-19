@@ -1,46 +1,53 @@
-// MedChat — a typed AI health chat for GENERAL health questions (distinct from
-// the structured symptom triage at (patient)/triage). It reuses the gateway
-// chat client's token streaming when a gateway/key is available; in demo mode
-// (or on any gateway failure) it falls back to a friendly canned assistant reply.
-// A persistent "guidance, not diagnosis" disclaimer is always visible.
+// MedChat — the Care Assistant, for GENERAL health questions (distinct from the
+// structured symptom triage at (patient)/triage). Chat UI is entirely
+// @/components/chat; this screen only owns the transport and the honesty rules.
+//
+// HONESTY (§17.4) — the three states are visually distinct and can never be
+// confused:
+//   1. a real gateway answer   → a plain assistant bubble;
+//   2. a canned/stub answer    → the same bubble WITH <DemoBadge/>. That covers
+//      both DEMO_BYPASS's offline reply and the gateway answering from its own
+//      keyless fallback (`usedStub` on the terminal result frame);
+//   3. a failure               → NO bubble at all: a visible error note with
+//      Retry. The old code answered every failure from cannedReply() in an
+//      unbadged bubble, so a dead backend looked exactly like a working
+//      assistant.
+//
+// TRANSPORT NOTES. The gateway has one endpoint and its system prompt is a
+// TRIAGE URGENCY prompt (gateway/triage/prompts.py), so a general-wellness
+// question is reframed for it with a leading patient-voiced line — the same
+// "fold context into the transcript" path triage uses for attachments. The
+// screen's greeting is NOT sent: the gateway budgets follow-up questions by
+// counting assistant turns, so a seeded greeting used to spend one of its three
+// before the patient had typed anything.
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@clerk/clerk-expo';
 import * as Crypto from 'expo-crypto';
 
-import Svg, { Path } from 'react-native-svg';
-
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { chatStream } from '@/api/gateway';
+import { DemoBadge } from '@/components/DemoBadge';
+import { ChatBubble, ChatComposer, ChatThread, type ChatTurn } from '@/components/chat';
+import { chatStream, type ChatResultPayload } from '@/api/gateway';
 import { ENV } from '@/config/env';
-import { colors, font, sizes } from '@/theme/tokens';
-import {
-  AiBubble,
-  AssistantBubble,
-  FrostedCanvas,
-  Glass,
-  Orb,
-  SafetyNote,
-  Suggest,
-  UserBubble,
-} from '@/components/frosted';
+import { FrostedCanvas, GhostButton, SafetyNote, Suggest } from '@/components/frosted';
 
 interface Message {
   role: 'patient' | 'assistant';
   text: string;
+  /** A canned or gateway-stubbed answer — rendered with <DemoBadge/>. */
+  stub?: boolean;
 }
 
 const GREETING =
   "Hi! I'm your Arogya health assistant. Ask me a general health question — nutrition, sleep, everyday symptoms, medicines — and I'll share simple guidance.";
+
+// Framing line prepended to the transcript sent to the gateway. Patient-voiced
+// because an assistant turn would consume one of the gateway's three follow-ups.
+const WELLNESS_FRAMING =
+  'This is a general health question, not an emergency. Please answer with brief, ' +
+  'practical everyday guidance rather than an urgency assessment.';
 
 const SUGGESTIONS = [
   'How can I lower my blood pressure?',
@@ -48,8 +55,15 @@ const SUGGESTIONS = [
   'Tips for better sleep?',
 ];
 
-// Friendly, keyword-based canned answers for demo / offline use. General
-// wellbeing guidance only — always defers to a clinician for anything serious.
+// One message covering both failure causes (unreachable gateway, no session), so
+// it is never wrong about which one happened. It says plainly that there is no
+// answer — the whole point of the fix.
+const ERROR_TEXT =
+  'The health assistant could not be reached, so there is no answer to show. Check your connection — and that you are signed in — then try again.';
+
+// Friendly, keyword-based canned answers for DEMO mode only. General wellbeing
+// guidance, always deferring to a clinician. Every reply built here is rendered
+// with <DemoBadge/> — it is never presented as the assistant's real answer.
 function cannedReply(question: string): string {
   const q = question.toLowerCase();
   if (/blood pressure|hypertension|\bbp\b/.test(q))
@@ -71,6 +85,17 @@ function cannedReply(question: string): string {
   return "Thanks for your question. In general, healthy habits — balanced meals, regular activity, good sleep, and staying hydrated — support most everyday concerns. For anything persistent, severe, or worrying, please consult a doctor. Would you like to run a symptom check?";
 }
 
+/** The user-facing sentence carried by the terminal result frame (§12). */
+function frameText(payload: ChatResultPayload): string {
+  if ('level' in payload) return (payload.rationale ?? '').trim();
+  return (payload.followUpQuestion ?? '').trim();
+}
+
+/** True when the gateway answered from its own canned fallback, not a model. */
+function frameUsedStub(payload: ChatResultPayload): boolean {
+  return 'level' in payload && payload.usedStub === true;
+}
+
 export default function MedChatScreen() {
   const insets = useSafeAreaInsets();
   // DEMO_BYPASS runs with no ClerkProvider mounted, so useAuth() would throw.
@@ -80,52 +105,47 @@ export default function MedChatScreen() {
     : useAuth();
 
   const sessionIdRef = useRef<string>(Crypto.randomUUID());
-  const listRef = useRef<FlatList<Message>>(null);
 
-  const [messages, setMessages] = useState<Message[]>([{ role: 'assistant', text: GREETING }]);
+  // The greeting is deliberately NOT a member of `messages`: this array is both
+  // what is rendered as the conversation and what is sent, and the greeting must
+  // not be sent.
+  const [messages, setMessages] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  // The question whose answer failed, so Retry can resend exactly that one.
+  const [failed, setFailed] = useState<string | null>(null);
 
-  const scrollToEnd = useCallback(() => {
-    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
-  }, []);
-
-  const ask = useCallback(
-    async (raw: string) => {
-      const text = raw.trim();
-      if (!text || busy) return;
-
-      const history: Message[] = [...messages, { role: 'patient', text }];
-      setMessages(history);
-      setInput('');
+  /**
+   * Run one turn against a transcript that ALREADY ends with the patient's
+   * question. Retry re-runs this with the same transcript rather than going
+   * through `ask` — appending the question a second time would show the patient
+   * their own message twice.
+   */
+  const runTurn = useCallback(
+    async (history: Message[], text: string) => {
+      setFailed(null);
       setBusy(true);
-      scrollToEnd();
-
-      // Demo / no gateway: answer locally so the screen works fully offline.
-      if (ENV.DEMO_BYPASS) {
-        setMessages([...history, { role: 'assistant', text: cannedReply(text) }]);
-        setBusy(false);
-        scrollToEnd();
-        return;
-      }
-
-      // Live path: reuse the gateway SSE client purely for its token stream and
-      // build the assistant reply from the streamed text. Any failure (no token,
-      // gateway down) falls back to the canned reply so there is never a dead end.
-      let streamed = '';
       setStreaming('');
+
+      let streamed = '';
       try {
         const jwt = await getToken({ template: 'backend' });
-        if (!jwt) throw new Error('no auth token');
-        await chatStream(
+        // Same rule as triage: DEMO_BYPASS may call anonymously (the gateway's
+        // ALLOW_ANONYMOUS dev flag); a real build never silently drops auth.
+        if (!jwt && !ENV.DEMO_BYPASS) throw new Error('not signed in');
+
+        const payload = await chatStream(
           {
             sessionId: sessionIdRef.current,
-            messages: history,
+            messages: [
+              { role: 'patient', text: WELLNESS_FRAMING },
+              ...history.map((m) => ({ role: m.role, text: m.text })),
+            ],
             features: {},
             levelFloor: null,
           },
-          jwt,
+          jwt ?? '',
           {
             onToken: (chunk) => {
               streamed += chunk;
@@ -133,63 +153,60 @@ export default function MedChatScreen() {
             },
           },
         );
-        const reply = streamed.trim() || cannedReply(text);
-        setMessages([...history, { role: 'assistant', text: reply }]);
+
+        // The prose is what the patient should read; the frame is the fallback
+        // source for it AND the sole authority on whether a model really answered.
+        const reply = streamed.trim() || frameText(payload);
+        if (!reply) throw new Error('empty answer');
+        setMessages([
+          ...history,
+          { role: 'assistant', text: reply, stub: frameUsedStub(payload) },
+        ]);
       } catch {
-        setMessages([...history, { role: 'assistant', text: cannedReply(text) }]);
+        if (ENV.DEMO_BYPASS) {
+          // Declared demo mode: a local answer is legitimate, but it is BADGED.
+          setMessages([...history, { role: 'assistant', text: cannedReply(text), stub: true }]);
+        } else {
+          // No bubble: a failure must look like a failure (see header comment).
+          setFailed(text);
+        }
       } finally {
         setStreaming(null);
         setBusy(false);
-        scrollToEnd();
       }
     },
-    [busy, messages, getToken, scrollToEnd],
+    [getToken],
   );
 
-  const sendDisabled = !input.trim() || busy;
+  const ask = useCallback(
+    (raw: string) => {
+      const text = raw.trim();
+      if (!text || busy) return;
+      const history: Message[] = [...messages, { role: 'patient', text }];
+      setMessages(history);
+      setInput('');
+      void runTurn(history, text);
+    },
+    [busy, messages, runTurn],
+  );
+
+  const turns: ChatTurn[] = messages.map((m) => ({
+    role: m.role,
+    text: m.text,
+    badge: m.stub ? <DemoBadge /> : undefined,
+  }));
 
   return (
     <FrostedCanvas style={{ paddingTop: insets.top }}>
       <ScreenHeader title="Care Assistant" />
 
-      {/* Identity row — the orb is the only saturated object on screen (§3). */}
-      <View style={styles.identity}>
-        <Orb size={34} />
-        <Text style={styles.identitySub}>Not a diagnosis · reviewed by clinicians</Text>
-      </View>
-
-      <FlatList
-        ref={listRef}
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        data={messages}
-        keyExtractor={(_, i) => String(i)}
-        onContentSizeChange={scrollToEnd}
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item }) =>
-          item.role === 'patient' ? (
-            <UserBubble>{item.text}</UserBubble>
-          ) : (
-            <AssistantBubble>
-              <AiBubble>{item.text}</AiBubble>
-            </AssistantBubble>
-          )
-        }
-        ListFooterComponent={
-          <View style={styles.footer}>
-            {streaming !== null ? (
-              <AssistantBubble>
-                <AiBubble>
-                  {streaming === '' ? (
-                    <ActivityIndicator testID="typing-indicator" size="small" color={colors.ink} />
-                  ) : (
-                    streaming
-                  )}
-                </AiBubble>
-              </AssistantBubble>
-            ) : null}
-
-            {messages.length <= 1 ? (
+      <ChatThread
+        turns={turns}
+        streaming={streaming}
+        header={<ChatBubble role="assistant" text={GREETING} />}
+        footer={
+          <>
+            {messages.length === 0 ? (
               <View style={styles.suggestions}>
                 {SUGGESTIONS.map((s) => (
                   <Suggest key={s} label={s} onPress={() => ask(s)} />
@@ -197,84 +214,40 @@ export default function MedChatScreen() {
               </View>
             ) : null}
 
+            {failed ? (
+              <View style={styles.errorBlock}>
+                <SafetyNote testID="chat-error">{ERROR_TEXT}</SafetyNote>
+                <GhostButton
+                  testID="retry-btn"
+                  label="Retry"
+                  disabled={busy}
+                  onPress={() => void runTurn(messages, failed)}
+                />
+              </View>
+            ) : null}
+
             {/* Safety note: never a red or amber panel (§6). */}
-            <SafetyNote style={styles.safety}>
+            <SafetyNote>
               Guidance only, not a diagnosis. For emergencies call {ENV.EMERGENCY_NUMBER}.
             </SafetyNote>
-          </View>
+          </>
         }
       />
 
-      {/* Composer — floating glass, the brightest layer (§6). */}
-      <View style={[styles.composerWrap, { paddingBottom: insets.bottom + 12 }]}>
-        <Glass level="float" radius={30} style={styles.composer}>
-          <View style={styles.composerInner}>
-            <TextInput
-              style={styles.input}
-              value={input}
-              onChangeText={setInput}
-              placeholder="Ask about your health…"
-              placeholderTextColor={colors.muted}
-              editable={!busy}
-              multiline
-              onSubmitEditing={() => ask(input)}
-            />
-            <Pressable
-              testID="send-btn"
-              style={[styles.sendBtn, sendDisabled && styles.sendBtnDisabled]}
-              disabled={sendDisabled}
-              onPress={() => ask(input)}
-              accessibilityRole="button"
-              accessibilityLabel="Send message">
-              <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={sendDisabled ? colors.faint : '#fff'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M12 19V5M6 11l6-6 6 6" />
-              </Svg>
-            </Pressable>
-          </View>
-        </Glass>
-      </View>
+      <ChatComposer
+        value={input}
+        onChangeText={setInput}
+        onSend={() => ask(input)}
+        placeholder="Ask about your health…"
+        busy={busy}
+        style={{ paddingBottom: insets.bottom + 12 }}
+      />
     </FrostedCanvas>
   );
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingBottom: 14 },
-  identitySub: { fontFamily: font.body, fontSize: 12, color: colors.muted, flex: 1 },
-
-  list: { flex: 1 },
-  listContent: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 12, gap: 16 },
-  footer: { gap: 16, paddingTop: 16 },
-
+  // Suggestion pills line up under the assistant bubble's 26px orb + 10px gap.
   suggestions: { gap: 9, alignItems: 'flex-start', paddingLeft: 36 },
-  safety: { marginTop: 8 },
-
-  composerWrap: { paddingHorizontal: 20, paddingTop: 8 },
-  composer: { alignSelf: 'stretch' },
-  composerInner: {
-    minHeight: sizes.composerHeight,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingLeft: 18,
-    paddingRight: 9,
-    paddingVertical: 9,
-  },
-  input: {
-    flex: 1,
-    maxHeight: 120,
-    minHeight: 42,
-    fontFamily: font.body,
-    fontSize: 15,
-    color: colors.ink,
-    paddingVertical: 10,
-  },
-  sendBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendBtnDisabled: { backgroundColor: 'rgba(255,255,255,0.5)' },
+  errorBlock: { gap: 11 },
 });

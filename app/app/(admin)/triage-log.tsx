@@ -90,10 +90,14 @@ export default function AdminTriageLog() {
     </View>
   );
 
+  // The tab bar stays put in both states — the portal chrome must not vanish and
+  // strand you here. Both of its layers are absolute, so the centred content is
+  // unaffected.
   if (loading) {
     return (
       <FrostedCanvas style={styles.centerScreen}>
         <ActivityIndicator size="large" color={colors.ink} />
+        <AdminTabBar />
       </FrostedCanvas>
     );
   }
@@ -107,6 +111,7 @@ export default function AdminTriageLog() {
           onPress={() => void load()}
           style={styles.retryBtn}
         />
+        <AdminTabBar />
       </FrostedCanvas>
     );
   }

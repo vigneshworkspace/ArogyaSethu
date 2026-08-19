@@ -88,12 +88,13 @@ export default function AdminModels() {
   ).length;
   const stubCount = deviceSlots.filter((s) => s.state.kind === 'stub').length;
 
+  // Same inset handling as the other admin roots: the canvas clears the status bar.
   return (
-    <FrostedCanvas>
+    <FrostedCanvas style={{ paddingTop: insets.top }}>
       <ScrollView
         contentContainerStyle={[
           styles.inner,
-          { paddingTop: insets.top + 20, paddingBottom: insets.bottom + sizes.tabBarHeight + 48 },
+          { paddingTop: 20, paddingBottom: insets.bottom + sizes.tabBarHeight + 48 },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}

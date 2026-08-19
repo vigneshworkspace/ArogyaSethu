@@ -6,11 +6,25 @@
 //   L2  tree stub                 → confidence 0, always falls through.
 //   L3  gateway/hybrid LLM        → asks a clarifying question or concludes.
 //
+// L3 SCHEMA — ONE TRUE SHAPE (§8.4). Every producer emits the same JSON object:
+//   {"level": "RED|YELLOW|GREEN|BLUE",
+//    "rationale": "<one sentence>",
+//    "followUpQuestion": "<string or null>",
+//    "specialtyHint": "<specialty or null>"}
+// …the gateway system prompt (gateway/triage/prompts.py), the Gemini response
+// schema + pydantic model (gateway/triage/llm.py, schemas.py), the gateway's
+// terminal `result` frame, and the on-device MedGemma GBNF grammar and stub
+// (src/models/manager.ts). "Ask vs conclude" is DERIVED from whether
+// followUpQuestion is present — this parser used to look for `action`/`question`,
+// which nothing has ever emitted, so followUpQuestion was always dropped and the
+// clarifying-question loop could never fire.
+//
 // Invariants:
 //   * level floor only rises — once RED, always RED; the floor is passed to L3.
 //   * at most MAX_QUESTIONS clarifying questions, then it is forced to conclude.
 //   * L3 output is fence-stripped + JSON-parsed with a single reprompt; if it
-//     is still unparseable it falls back to a safe YELLOW conclusion.
+//     is still unparseable it falls back to a YELLOW conclusion flagged
+//     usedStub — a canned verdict must never be logged as a model verdict.
 //   * a gateway failure rolls the whole turn back so Retry can resend cleanly.
 
 import {
@@ -41,6 +55,25 @@ export interface OrchestratorText {
   fallbackRationale: string;
 }
 
+/**
+ * Context the patient produced on ANOTHER screen and carried into this session
+ * (§8.5): a cough screening result, points marked on the 3D body model. Both
+ * used to be read only when the session was persisted, so the model that decided
+ * the urgency never saw them.
+ *
+ * Two channels, because the gateway uses both: `features` is dumped into the
+ * system prompt as "Known structured findings so far" (gateway/triage/prompts.py)
+ * and `summary` is one plain-language line prepended to the transcript, which is
+ * what the model actually reads well.
+ */
+export interface TriageAttachments {
+  /** Flat findings merged into the L3 `features` map. Reuse manifest feature
+   *  names (e.g. `pain_severity`, `cough`) rather than inventing parallel ones. */
+  features: FeatureMap;
+  /** One short patient-voiced line, or null when nothing is attached. */
+  summary: string | null;
+}
+
 export interface OrchestratorConfig {
   rules: RedFlagRule[];
   manifest: TriageManifest;
@@ -50,6 +83,9 @@ export interface OrchestratorConfig {
   text: OrchestratorText;
   /** Specialty suggested on an L1 RED conclusion (defaults to null). */
   emergencySpecialtyHint?: string | null;
+  /** Read fresh on every L3 turn, so an attachment added mid-session (the screen
+   *  stays mounted while the user visits the cough / pain screens) still lands. */
+  getAttachments?: () => TriageAttachments | null;
 }
 
 export interface OrchestratorState {
@@ -96,30 +132,56 @@ function parseJsonLoose(text: string): unknown {
   }
 }
 
+/**
+ * A parsed L3 decision plus the honesty flag that rides on the gateway's result
+ * frame. `usedStub` is not part of the frozen L3Decision type, so it is carried
+ * as a local extension rather than by widening a shared contract.
+ */
+type ParsedDecision = L3Decision & { usedStub: boolean };
+
 /** Fence-strip + parse one L3 response into a decision, or null if unusable. */
-function parseDecision(raw: string): L3Decision | null {
+function parseDecision(raw: string): ParsedDecision | null {
   const parsed = parseJsonLoose(stripFences(raw));
   if (!parsed || typeof parsed !== 'object') return null;
   const obj = parsed as Record<string, unknown>;
 
-  const actionRaw = typeof obj.action === 'string' ? obj.action.toLowerCase() : null;
-  const question =
-    typeof obj.question === 'string' && obj.question.trim() ? obj.question.trim() : null;
+  const followUpQuestion =
+    typeof obj.followUpQuestion === 'string' && obj.followUpQuestion.trim()
+      ? obj.followUpQuestion.trim()
+      : null;
   const levelRaw = typeof obj.level === 'string' ? obj.level.toUpperCase() : null;
   const level: UrgencyLevel | null = levelRaw && isUrgencyLevel(levelRaw) ? levelRaw : null;
   const specialtyHint = typeof obj.specialtyHint === 'string' ? obj.specialtyHint : null;
-  const rationale = typeof obj.rationale === 'string' ? obj.rationale : null;
+  const rationale =
+    typeof obj.rationale === 'string' && obj.rationale.trim() ? obj.rationale.trim() : null;
+  // Only the producer may claim a real model answered (§17.4). Absent → false.
+  const usedStub = obj.usedStub === true;
 
-  let action: 'ask' | 'conclude';
-  if (actionRaw === 'ask' || actionRaw === 'conclude') action = actionRaw;
-  else if (question) action = 'ask';
-  else if (level) action = 'conclude';
-  else return null; // nothing usable
+  // Ask vs conclude is derived, not declared: a follow-up question means the
+  // model wants another turn. Note a MedGemma "ask" also carries a level — it is
+  // still applied to the floor by the caller, it just does not conclude yet.
+  if (followUpQuestion) {
+    return { action: 'ask', question: followUpQuestion, level, specialtyHint, rationale, usedStub };
+  }
+  if (level) {
+    return { action: 'conclude', question: null, level, specialtyHint, rationale, usedStub };
+  }
+  return null; // neither a question nor a level — nothing usable
+}
 
-  // An "ask" with no question text is not actionable.
-  if (action === 'ask' && !question) return null;
-
-  return { action, question, level, specialtyHint, rationale };
+/**
+ * Attachment findings + findings extracted from the conversation.
+ *
+ * The conversation wins on collision, EXCEPT `pain_severity`, where the higher
+ * value wins: a marker placed on the 3D body and a number typed into chat are
+ * both real reports, and urgency must never drop (§8.2 rule 1).
+ */
+function mergeFeatures(attached: FeatureMap, extracted: FeatureMap): FeatureMap {
+  const out: FeatureMap = { ...attached, ...extracted };
+  const a = attached.pain_severity;
+  const e = extracted.pain_severity;
+  if (typeof a === 'number' && typeof e === 'number') out.pain_severity = Math.max(a, e);
+  return out;
 }
 
 export class TriageOrchestrator {
@@ -168,9 +230,13 @@ export class TriageOrchestrator {
 
     // ---- feature extraction (feeds L2 + L3) ----
     this.state.features = extractFeatures(this.cfg.manifest, text, this.state.features);
+    // Attachments are read ONCE per turn so L2, L3 and the L3 reprompt all judge
+    // the same evidence.
+    const attached = this.cfg.getAttachments?.() ?? null;
+    const features = mergeFeatures(attached?.features ?? {}, this.state.features);
 
     // ---- L2: tree stub (confidence 0 → falls through) ----
-    const pred = this.cfg.tree.classify(this.state.features);
+    const pred = this.cfg.tree.classify(features);
     if (pred.confidence >= TREE_CONFIDENCE_THRESHOLD && pred.level) {
       const level = raiseLevel(this.state.levelFloor, pred.level);
       this.state.levelFloor = level;
@@ -189,11 +255,11 @@ export class TriageOrchestrator {
     }
 
     // ---- L3: gateway / hybrid LLM (parse + single retry) ----
-    let decision: L3Decision | null = null;
+    let decision: ParsedDecision | null = null;
     let mode: LlmMode = 'none';
     try {
       for (let attempt = 0; attempt <= L3_PARSE_RETRIES; attempt++) {
-        const resp = await this.cfg.l3.classify(this.buildRequest());
+        const resp = await this.cfg.l3.classify(this.buildRequest(features, attached?.summary));
         mode = resp.mode;
         decision = parseDecision(resp.text);
         if (decision) break;
@@ -205,7 +271,9 @@ export class TriageOrchestrator {
     }
 
     if (!decision) {
-      // Unparseable after the retry → safe YELLOW fallback conclusion.
+      // Unparseable after the retry → safe YELLOW fallback conclusion. It is a
+      // CANNED verdict, so it is flagged usedStub: the urgency card badges it and
+      // the admin log stops reporting it as a model answer (§17.4).
       const level = raiseLevel(this.state.levelFloor, 'YELLOW');
       this.state.levelFloor = level;
       return {
@@ -216,7 +284,7 @@ export class TriageOrchestrator {
           specialtyHint: null,
           layerUsed: 'L3',
           redFlagHit: null,
-          usedStub: false,
+          usedStub: true,
           llmMode: mode,
         }),
       };
@@ -234,7 +302,7 @@ export class TriageOrchestrator {
       return { kind: 'question', question: decision.question };
     }
 
-    // Conclude (model said conclude, or the question cap forced it).
+    // Conclude (the model concluded, or the question cap forced it).
     const level = this.state.levelFloor ?? decision.level ?? 'YELLOW';
     return {
       kind: 'result',
@@ -244,17 +312,33 @@ export class TriageOrchestrator {
         specialtyHint: decision.specialtyHint,
         layerUsed: 'L3',
         redFlagHit: null,
-        usedStub: false,
+        // Straight from the producer: the gateway sets it when its own canned
+        // fallback answered, MedGemma's stub sets it when no model is installed.
+        usedStub: decision.usedStub,
         llmMode: mode,
       }),
     };
   }
 
-  private buildRequest(): ChatRequest {
+  /**
+   * Build one L3 request. `features` is the already-merged map and
+   * `attachmentSummary` the plain-language line for anything the patient brought
+   * in from another screen — both supplied by the caller so a turn's two attempts
+   * see identical input.
+   */
+  private buildRequest(features: FeatureMap, attachmentSummary?: string | null): ChatRequest {
+    const messages = this.state.messages.map((m) => ({ ...m }));
+    const summary = attachmentSummary?.trim();
+    if (summary) {
+      // Prepended as a PATIENT turn on purpose: the gateway budgets follow-up
+      // questions by counting assistant turns (gateway/main.py), so framing this
+      // as the assistant would silently spend one of the three.
+      messages.unshift({ role: 'patient', text: summary });
+    }
     return {
       sessionId: this.cfg.sessionId,
-      messages: this.state.messages.map((m) => ({ ...m })),
-      features: { ...this.state.features },
+      messages,
+      features: { ...features },
       levelFloor: this.state.levelFloor,
     };
   }

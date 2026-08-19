@@ -7,6 +7,12 @@
 //
 // Off duty is a <SafetyNote> (4px alert bar), never an amber banner, and triage
 // levels are <Chip>s rather than coloured panels.
+//
+// The duty toggle is LOCAL-ONLY: nothing in Django reads it. `Doctor.status`
+// exists but no endpoint tells this app which Doctor row is the caller's, and
+// booking (clinical.AppointmentViewSet.create) never consults that field — so
+// the copy states plainly that patients can still book, rather than promising a
+// block the backend does not enforce.
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -203,7 +209,7 @@ export default function DoctorTodayScreen() {
             <View style={styles.dutyText}>
               <Text style={styles.dutyTitle}>{onDuty ? 'On duty' : 'Off duty'}</Text>
               <Meta style={styles.dutySub}>
-                {onDuty ? 'Accepting patients today' : 'Not accepting new patients'}
+                {onDuty ? 'Working through today’s list' : 'Marked off duty on this device'}
               </Meta>
             </View>
             <Switch
@@ -218,7 +224,8 @@ export default function DoctorTodayScreen() {
 
           {!onDuty ? (
             <SafetyNote style={styles.dutyNote}>
-              You are off duty — patients can&apos;t book or reach you.
+              Off duty is stored on this device only. Patients can still book you and still reach
+              you — nothing on the server changes.
             </SafetyNote>
           ) : null}
 
@@ -260,8 +267,35 @@ export default function DoctorTodayScreen() {
             </Glass>
           ) : null}
 
+          {/* ── tools: the only route into the X-ray screener ──────── */}
+          <SectionLabel style={styles.toolsLabel}>Tools</SectionLabel>
+          <Hairline soft />
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => router.push('/(doctor)/xray')}
+            accessibilityRole="button"
+            accessibilityLabel="Chest X-ray screening">
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.accentInk} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+              <Rect x={4} y={3} width={16} height={18} rx={2} />
+              <Path d="M9 3v18M15 3v18M4 9h16M4 15h16" />
+            </Svg>
+            <View style={styles.rowInfo}>
+              <CardTitle small numberOfLines={1}>
+                Chest X-ray screening
+              </CardTitle>
+              <Meta style={styles.rowMeta} numberOfLines={2}>
+                Runs on this device — the image is never uploaded. Open a patient from Patients to
+                attach the result to their record.
+              </Meta>
+            </View>
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.faint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="m9 18 6-6-6-6" />
+            </Svg>
+          </Pressable>
+          <Hairline soft style={styles.rowRule} />
+
           {/* ── roster: bare on the canvas, hairline rows ──────────── */}
-          <View style={styles.sectionHead}>
+          <View style={[styles.sectionHead, styles.rosterHead]}>
             <SectionLabel style={styles.tightLabel}>Today&apos;s appointments</SectionLabel>
             <Chip tone="ok">Live</Chip>
           </View>
@@ -332,7 +366,11 @@ const styles = StyleSheet.create({
     marginBottom: space.label,
   },
 
+  toolsLabel: { marginTop: space.label },
+  rosterHead: { marginTop: space.major },
+
   row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 15, minHeight: sizes.hit },
+  rowPressed: { opacity: 0.7 },
   rowInfo: { flex: 1, minWidth: 0 },
   rowMeta: { marginTop: 4 },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: 7 },

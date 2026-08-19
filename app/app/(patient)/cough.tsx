@@ -1,6 +1,11 @@
 // Patient cough screening (Task 12). Records 5–10 s via expo-audio, analyzes it
 // ON-DEVICE (D5 — audio never uploaded), and lets the patient attach the result
 // to their triage session. The recorded file is deleted after analysis.
+//
+// Frosted Care: the 40px title is the ONE oversized element (§1 rule 2); the
+// level meter and the result are the only two glass blocks (§1 rule 1); Record /
+// Analyze / Attach are ink buttons, and every hint, error and disclaimer is a
+// <SafetyNote> — never a red panel. A stub result keeps its <DemoBadge/>.
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
@@ -158,8 +163,8 @@ export default function CoughScreen() {
         <Greeting>{t(LANG, 'cough.title')}</Greeting>
         <BodyText style={styles.hint}>{t(LANG, 'cough.recordHint')}</BodyText>
 
-        <Glass level="soft" style={styles.meterGlass}>
-          <View style={styles.meterPad}>
+        <Glass level="soft" padding={space.glass} style={styles.meterGlass}>
+          <View style={styles.meterInner}>
             <RecordingMeter level={recording ? level : 0} />
             <CardTitle>{seconds}s</CardTitle>
           </View>
@@ -194,22 +199,21 @@ export default function CoughScreen() {
         {error ? <SafetyNote style={styles.block}>{error}</SafetyNote> : null}
 
         {result ? (
-          <Glass level="soft" style={styles.resultGlass}>
-            <View style={styles.resultPad}>
-              <View style={styles.resultHeaderRow}>
-                <SectionLabel style={styles.resultTitle}>{t(LANG, 'cough.result')}</SectionLabel>
-                {result.stub ? <DemoBadge lang={LANG} /> : null}
-              </View>
-              <ProbabilityBars probabilities={result.riskIndicators} color={colors.accent} />
-              {/* Existing safety copy — kept as the disclaimer carrier (§17.3). */}
-              <AiDisclaimer lang={LANG} />
-              <View testID="cough-attach" style={styles.attachBtn}>
-                <InkButton
-                  label={attached ? t(LANG, 'cough.attached') : t(LANG, 'cough.attach')}
-                  accessibilityLabel={attached ? t(LANG, 'cough.attached') : t(LANG, 'cough.attach')}
-                  onPress={attach}
-                />
-              </View>
+          <Glass level="soft" padding={space.glass} style={styles.resultGlass}>
+            <View style={styles.resultHeaderRow}>
+              <SectionLabel style={styles.resultTitle}>{t(LANG, 'cough.result')}</SectionLabel>
+              {/* A stub result must never read as a real one (§17.4). */}
+              {result.stub ? <DemoBadge lang={LANG} /> : null}
+            </View>
+            <ProbabilityBars probabilities={result.riskIndicators} color={colors.accent} />
+            {/* Existing safety copy — kept as the disclaimer carrier (§17.3). */}
+            <AiDisclaimer lang={LANG} />
+            <View testID="cough-attach" style={styles.attachBtn}>
+              <InkButton
+                label={attached ? t(LANG, 'cough.attached') : t(LANG, 'cough.attach')}
+                accessibilityLabel={attached ? t(LANG, 'cough.attached') : t(LANG, 'cough.attach')}
+                onPress={attach}
+              />
             </View>
           </Glass>
         ) : null}
@@ -224,12 +228,11 @@ const styles = StyleSheet.create({
   hint: { color: colors.body, marginTop: space.labelWide, marginBottom: space.section },
 
   meterGlass: { marginBottom: space.section },
-  meterPad: { alignItems: 'center', gap: 12, padding: space.glass },
+  meterInner: { alignItems: 'center', gap: 12 },
 
   block: { marginTop: space.section },
 
   resultGlass: { marginTop: space.major },
-  resultPad: { padding: space.glass },
   resultHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',

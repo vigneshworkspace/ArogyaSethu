@@ -5,6 +5,10 @@
 // now a <Chip> on a heavy-glass panel, and the "guidance, not diagnosis" line is a
 // <SafetyNote> with its 4px alert bar. The transcript lives in ONE soft-glass
 // panel rather than a bubble-shaped card per message, so glass stays earned (§1).
+//
+// The loading and "could not load" states keep the same <ScreenHeader>, so the
+// screen never changes shape and a slow load is never a dead end; the failure
+// itself is a <SafetyNote>, matching every other failure surface in the app.
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,7 +27,6 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import {
   BodyText,
   ButtonRow,
-  CardTitle,
   Chip,
   FrostedCanvas,
   GhostButton,
@@ -91,18 +94,30 @@ export default function DoctorAppointmentDetailScreen() {
     ]);
   };
 
+  // Loading and failure keep the same header as the loaded screen, so the screen
+  // never changes shape under you — and is never a dead end.
   if (loading) {
     return (
-      <FrostedCanvas style={styles.centerScreen}>
-        <ActivityIndicator size="large" color={colors.ink} />
+      <FrostedCanvas style={{ paddingTop: insets.top }}>
+        <ScreenHeader title="Appointment" />
+        <View style={styles.centerFill}>
+          <ActivityIndicator size="large" color={colors.ink} />
+        </View>
       </FrostedCanvas>
     );
   }
   if (!appt) {
     return (
-      <FrostedCanvas style={styles.centerScreen}>
-        <CardTitle>Appointment not found.</CardTitle>
-        <GhostButton label="Back" onPress={() => router.back()} style={styles.backBtn} />
+      <FrostedCanvas style={{ paddingTop: insets.top }}>
+        <ScreenHeader title="Appointment" />
+        {/* The app's one failure surface — a <SafetyNote>, as on every other
+            screen; never a red card, and never a blank screen. */}
+        <View style={styles.errorFill}>
+          <SafetyNote>
+            This appointment could not be loaded. It may have been cancelled or removed.
+          </SafetyNote>
+          <GhostButton label="Back" onPress={() => router.back()} style={styles.backBtn} />
+        </View>
       </FrostedCanvas>
     );
   }
@@ -205,11 +220,7 @@ export default function DoctorAppointmentDetailScreen() {
                 style={styles.flex1}
               />
             </ButtonRow>
-            <GhostButton
-              label="Cancel appointment"
-              onPress={onCancel}
-              style={styles.cancelBtn}
-            />
+            <GhostButton label="Cancel appointment" onPress={onCancel} />
           </View>
         ) : (
           <Meta style={styles.cancelledBanner}>This appointment was cancelled.</Meta>
@@ -220,8 +231,16 @@ export default function DoctorAppointmentDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  centerScreen: { alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: sizes.screenHPad },
-  backBtn: { minWidth: 140 },
+  centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // Same shape as the admin screens' failure state: note full-width, action
+  // left-aligned beneath it.
+  errorFill: {
+    flex: 1,
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    paddingHorizontal: sizes.screenHPad,
+  },
+  backBtn: { alignSelf: 'flex-start', minWidth: 140, marginTop: space.label },
   scrollInner: { paddingHorizontal: sizes.screenHPad, paddingTop: 20, paddingBottom: 60 },
   flex1: { flex: 1 },
 
@@ -249,6 +268,5 @@ const styles = StyleSheet.create({
   disclaimer: { marginTop: space.section },
 
   actions: { marginTop: space.major, gap: 9 },
-  cancelBtn: { marginTop: 0 },
   cancelledBanner: { textAlign: 'center', marginTop: space.major, paddingVertical: 16 },
 });

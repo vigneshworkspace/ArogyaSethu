@@ -4,6 +4,13 @@
 // fresh short-lived JWT from the `backend` JWT template — NEVER cache the JWT
 // in app code (Clerk template tokens expire in ~60 s; getToken refreshes).
 // Later jobs add endpoint functions to the returned client.
+//
+// This module also owns the ONE hook-free POST used by the offline outboxes
+// (`postQueued` below). They cannot call `request` — a queue flush runs outside
+// React, so it has no hook context — but they must still send a bearer, or
+// Django's global IsAuthenticated rejects every row forever. `TokenGetter` is
+// the seam: the caller (a screen / the root layout) closes over Clerk's
+// getToken and hands it down.
 import { useCallback } from 'react';
 import { useAuth } from '@clerk/clerk-expo';
 
@@ -39,6 +46,74 @@ export function triageResultToBody(result: TriageResult): TriageSessionBody {
     transcript: result.transcript,
     coughResult: null,
   };
+}
+
+/**
+ * Mints a bearer for a hook-free queued POST. Supplied by the caller so the
+ * outbox modules stay React-free; resolves `null` when nobody is signed in.
+ * A call site wraps Clerk: `() => getToken({ template: 'backend' })` (§5.2).
+ */
+export type TokenGetter = () => Promise<string | null>;
+
+/**
+ * What the queue should do with a row after one delivery attempt.
+ *   delivered — the server has it (2xx, or 409 "someone already claimed it").
+ *   retry     — transient (no network, 5xx, 401 before sign-in, 408, 429).
+ *   rejected  — the server refuses THIS payload (other 4xx); re-sending the
+ *               identical bytes can never succeed, so the row is dead-lettered.
+ */
+export type QueuedPostOutcome = 'delivered' | 'retry' | 'rejected';
+
+export interface QueuedPostResult {
+  outcome: QueuedPostOutcome;
+  /** HTTP status observed, or 0 when the request never reached the server. */
+  status: number;
+}
+
+/**
+ * POST one queued outbox row. Never throws — the queue branches on `outcome`.
+ *
+ * When `getToken` yields a token the request carries `Authorization: Bearer`,
+ * which is what makes an outbox row deliverable at all. When it is absent or
+ * resolves null the request goes out unauthenticated (the pre-auth behaviour,
+ * still meaningful under DEMO_BYPASS); against a real Django that is a 401,
+ * classified `retry` so the row survives until a session exists.
+ */
+export async function postQueued(
+  endpoint: string,
+  payload: unknown,
+  getToken?: TokenGetter,
+): Promise<QueuedPostResult> {
+  // Demo mode: no live backend — treat as delivered so the queue never wedges.
+  if (ENV.DEMO_BYPASS) return { outcome: 'delivered', status: 200 };
+
+  let token: string | null = null;
+  if (getToken) {
+    try {
+      token = await getToken();
+    } catch {
+      token = null; // token mint failed → same handling as signed-out
+    }
+  }
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${ENV.DJANGO_URL}${endpoint}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return { outcome: 'retry', status: 0 };
+  }
+
+  if (res.ok || res.status === 409) return { outcome: 'delivered', status: res.status };
+  const transient =
+    res.status === 401 || res.status === 408 || res.status === 429 || res.status >= 500;
+  return { outcome: transient ? 'retry' : 'rejected', status: res.status };
 }
 
 // Stable no-op token getter for DEMO_BYPASS. Must be module-level: an inline

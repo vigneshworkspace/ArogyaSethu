@@ -1,5 +1,9 @@
 // Auth route group. Signed-in users never see auth screens — bounce to the
 // dispatcher, which routes them to their portal (Task 13).
+//
+// `sign-in` is declared first because it is the group's real entry point: every
+// inbound redirect (app/index.tsx, src/auth/RoleGate.tsx, app/settings.tsx) names
+// it, and `onboarding` is only reached from links on sign-in itself.
 import React from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { Redirect, Stack } from 'expo-router';
@@ -21,6 +25,7 @@ export default function AuthLayout() {
   if (isSignedIn) return <Redirect href="/" />;
   return (
     <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="sign-in" />
       <Stack.Screen name="onboarding" />
     </Stack>
   );
