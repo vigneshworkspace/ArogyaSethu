@@ -1,0 +1,26 @@
+[
+  {
+    "slot": "llm-medgemma",
+    "name": "MedGemma 4B (offline AI)",
+    "version": "1.0.0",
+    "files": [
+      {
+        "url": "https://huggingface.co/unsloth/medgemma-4b-it-GGUF/resolve/main/medgemma-4b-it-Q4_K_M.gguf",
+        "sha256": "d842e8d2aca3fc5e613c5f9255e693768eeccae729e5c2653159eb79afe751f3",
+        "bytes": 2489894720
+      }
+    ],
+    "minRamMb": 5500,
+    "input": {
+      "contextWindow": 2048,
+      "format": "gemma-3-chat"
+    },
+    "labels": {
+      "architecture": "gemma3",
+      "quantization": "Q4_K_M",
+      "textOnly": true,
+      "license": "Health AI Developer Foundations terms (https://developers.google.com/health-ai-developer-foundations/terms)",
+      "source": "unsloth/medgemma-4b-it-GGUF"
+    }
+  }
+]

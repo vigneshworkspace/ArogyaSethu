@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "disease": "diabetes",
+  "label": "Diabetes",
+  "features": [
+    "gender",
+    "age",
+    "bmi",
+    "hypertension",
+    "heart_disease",
+    "smoking_history",
+    "high_chol",
+    "physical_activity",
+    "general_health"
+  ],
+  "derived_features": [
+    "comorbidity_count",
+    "bmi_x_age",
+    "obese",
+    "inactive_and_unwell"
+  ],
+  "model": "xgboost",
+  "calibration": "isotonic",
+  "threshold": 0.1223816305398941,
+  "threshold_rule": "max specificity subject to recall >= 0.9 (out-of-fold, calibrated)",
+  "youden_threshold": 0.18923339545726775,
+  "trained_rows": 18652,
+  "positive_rate": 0.196,
+  "metrics": {
+    "cross_validated": {
+      "roc_auc": 0.820885810257854,
+      "pr_auc": 0.5093236280577241,
+      "brier": 0.1231003330598717,
+      "log_loss": 0.3851026102004336,
+      "threshold": 0.1223816305398941,
+      "accuracy": 0.6262985054621004,
+      "balanced_accuracy": 0.7298466773556134,
+      "precision": 0.3324911571500758,
+      "recall": 0.9001367989056087,
+      "specificity": 0.559556555805618,
+      "npv": 0.958315488936474,
+      "f1": 0.48560885608856086,
+      "f2": 0.6710177442382215,
+      "mcc": 0.36562533105878553,
+      "confusion": {
+        "tn": 6713,
+        "fp": 5284,
+        "fn": 292,
+        "tp": 2632
+      },
+      "calibration_curve": {
+        "mean_predicted": [
+          0.0062,
+          0.0144,
+          0.0288,
+          0.0601,
+          0.1124,
+          0.1732,
+          0.2377,
+          0.3089,
+          0.4175,
+          0.5995
+        ],
+        "observed_fraction": [
+          0.0107,
+          0.0134,
+          0.0275,
+          0.0644,
+          0.1208,
+          0.1699,
+          0.2473,
+          0.2976,
+          0.418,
+          0.5909
+        ]
+      }
+    },
+    "held_out": {
+      "roc_auc": 0.8231821705426356,
+      "pr_auc": 0.5053237129533866,
+      "brier": 0.1229074422482993,
+      "log_loss": 0.38294056795902354,
+      "threshold": 0.1223816305398941,
+      "accuracy": 0.6239614044492093,
+      "balanced_accuracy": 0.7304710442316462,
+      "precision": 0.3316633266533066,
+      "recall": 0.905608755129959,
+      "specificity": 0.5553333333333333,
+      "npv": 0.9602305475504322,
+      "f1": 0.48551521818848553,
+      "f2": 0.6727642276422764,
+      "mcc": 0.3668053598096856,
+      "confusion": {
+        "tn": 1666,
+        "fp": 1334,
+        "fn": 69,
+        "tp": 662
+      },
+      "calibration_curve": {
+        "mean_predicted": [
+          0.0075,
+          0.0145,
+          0.0266,
+          0.0597,
+          0.1139,
+          0.1657,
+          0.2317,
+          0.3036,
+          0.4213,
+          0.6116
+        ],
+        "observed_fraction": [
+          0.0157,
+          0.0109,
+          0.0294,
+          0.0539,
+          0.1247,
+          0.1626,
+          0.2279,
+          0.311,
+          0.4424,
+          0.5818
+        ]
+      }
+    }
+  },
+  "source": "CDC NHANES 2013\u2013Mar 2020 (examination survey, biochemical labels)",
+  "positive_means": "HbA1c >= 6.5% or fasting glucose >= 126 mg/dL, or on insulin/diabetes medication",
+  "caveat": "US examination survey; `age` topcoded at 80. Label is biochemical, so undiagnosed diabetics count as positive \u2014 self-reported 'told diabetic' with clean labs and no medication is excluded as ambiguous (see prep_nhanes.py).",
+  "rows_raw": 18652,
+  "duplicates_dropped": 0,
+  "class_balance": {
+    "positive": 3655,
+    "negative": 14997
+  },
+  "missing_rate": {
+    "bmi": 0.0202,
+    "hypertension": 0.001,
+    "heart_disease": 0.0036,
+    "smoking_history": 0.0008,
+    "high_chol": 0.0068,
+    "physical_activity": 0.0003,
+    "general_health": 0.0011
+  },
+  "leaderboard": [
+    {
+      "model": "xgboost",
+      "cv_roc_auc": 0.8214563330755169,
+      "cv_pr_auc": 0.510940064909112,
+      "cv_brier": 0.17787787318229675,
+      "best_params": {
+        "colsample_bytree": 0.638,
+        "gamma": 0.001881,
+        "learning_rate": 0.017023,
+        "max_depth": 2,
+        "min_child_weight": 7,
+        "n_estimators": 670,
+        "reg_alpha": 1.22738,
+        "reg_lambda": 0.343817,
+        "subsample": 0.602209
+      },
+      "fit_seconds": 14.9
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "cv_roc_auc": 0.8204242123002251,
+      "cv_pr_auc": 0.5080882271184425,
+      "cv_brier": 0.1778260351733416,
+      "best_params": {
+        "l2_regularization": 73.922661,
+        "learning_rate": 0.021154,
+        "max_features": 0.545303,
+        "max_iter": 393,
+        "max_leaf_nodes": 9,
+        "min_samples_leaf": 11
+      },
+      "fit_seconds": 30.3
+    },
+    {
+      "model": "soft_voting",
+      "cv_roc_auc": 0.8198172006521922,
+      "cv_pr_auc": 0.5048078722954066,
+      "cv_brier": 0.1754028762987751,
+      "best_params": {
+        "members": [
+          "xgboost",
+          "hist_gradient_boosting",
+          "random_forest"
+        ]
+      },
+      "fit_seconds": 15.8
+    },
+    {
+      "model": "random_forest",
+      "cv_roc_auc": 0.8132017186923269,
+      "cv_pr_auc": 0.48518186252173573,
+      "cv_brier": 0.17235922722929356,
+      "best_params": {
+        "max_depth": 8,
+        "max_features": "log2",
+        "min_samples_leaf": 7,
+        "min_samples_split": 3,
+        "n_estimators": 686
+      },
+      "fit_seconds": 106.9
+    },
+    {
+      "model": "logistic_regression",
+      "cv_roc_auc": 0.8116683183563789,
+      "cv_pr_auc": 0.47672452804245524,
+      "cv_brier": 0.18135539127606556,
+      "best_params": {
+        "C": 0.028888
+      },
+      "fit_seconds": 1.6
+    },
+    {
+      "model": "extra_trees",
+      "cv_roc_auc": 0.8112479841346565,
+      "cv_pr_auc": 0.47851504652649096,
+      "cv_brier": 0.17850973372769696,
+      "best_params": {
+        "max_depth": 8,
+        "max_features": 0.6,
+        "min_samples_leaf": 6,
+        "min_samples_split": 9,
+        "n_estimators": 532
+      },
+      "fit_seconds": 59.2
+    }
+  ],
+  "feature_importance": {
+    "hypertension": 0.221,
+    "bmi_x_age": 0.1922,
+    "comorbidity_count": 0.1497,
+    "age": 0.0982,
+    "general_health": 0.0792,
+    "obese": 0.0651,
+    "high_chol": 0.0528,
+    "bmi": 0.0312,
+    "gender": 0.0281,
+    "inactive_and_unwell": 0.0235,
+    "heart_disease": 0.023,
+    "smoking_history": 0.0196,
+    "physical_activity": 0.0162
+  },
+  "train_seconds": 240.3
+}

@@ -33,3 +33,15 @@ whitenoise==6.7.0
 # Optional at runtime — AIService falls back to a safe canned reply if the
 # package is missing or GEMINI_API_KEY is unset.
 google-genai==1.2.0
+
+# Risk Screener models (ai/ml/). scikit-learn + xgboost load and serve the
+# trained bundles in ai/ml/models/; joblib unpickles them. Also optional at
+# runtime — ai/ml_mocks.py falls back to canned output if these are missing.
+numpy==2.5.1
+scikit-learn==1.9.0
+xgboost==3.3.0
+joblib==1.5.3
+
+# Agora RTC/RTM token signing (video/services.py). Signs with the App
+# Certificate server-side; the browser only ever sees the short-lived token.
+agora-token-builder==1.0.0

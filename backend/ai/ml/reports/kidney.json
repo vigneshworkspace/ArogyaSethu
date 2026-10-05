@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "disease": "kidney",
+  "label": "Kidney Disease",
+  "features": [
+    "age",
+    "bp",
+    "sg",
+    "al",
+    "su",
+    "rbc",
+    "pc",
+    "pcc",
+    "ba",
+    "bgr",
+    "bu",
+    "sc",
+    "sod",
+    "pot",
+    "hemo",
+    "pcv",
+    "wc",
+    "rc",
+    "htn",
+    "dm",
+    "cad",
+    "appet",
+    "pe",
+    "ane"
+  ],
+  "derived_features": [],
+  "model": "extra_trees",
+  "calibration": "sigmoid",
+  "threshold": 0.3614134022641927,
+  "threshold_rule": "max specificity subject to recall >= 0.9 (out-of-fold, calibrated)",
+  "youden_threshold": 0.3614134022641927,
+  "trained_rows": 399,
+  "positive_rate": 0.6266,
+  "metrics": {
+    "cross_validated": {
+      "roc_auc": 1.0,
+      "pr_auc": 1.0,
+      "brier": 0.011213784433391761,
+      "log_loss": 0.06834315116416775,
+      "threshold": 0.3614134022641927,
+      "accuracy": 1.0,
+      "balanced_accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "specificity": 1.0,
+      "npv": 1.0,
+      "f1": 1.0,
+      "f2": 1.0,
+      "mcc": 1.0,
+      "confusion": {
+        "tn": 119,
+        "fp": 0,
+        "fn": 0,
+        "tp": 200
+      },
+      "calibration_curve": {
+        "mean_predicted": [
+          0.0505,
+          0.0638,
+          0.0788,
+          0.2566,
+          0.8877,
+          0.9705,
+          0.9846,
+          0.9911,
+          0.9934,
+          0.9948
+        ],
+        "observed_fraction": [
+          0.0,
+          0.0,
+          0.0,
+          0.2812,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "held_out": {
+      "roc_auc": 1.0,
+      "pr_auc": 1.0,
+      "brier": 0.007909267642943724,
+      "log_loss": 0.05503127428552927,
+      "threshold": 0.3614134022641927,
+      "accuracy": 1.0,
+      "balanced_accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "specificity": 1.0,
+      "npv": 1.0,
+      "f1": 1.0,
+      "f2": 1.0,
+      "mcc": 1.0,
+      "confusion": {
+        "tn": 30,
+        "fp": 0,
+        "fn": 0,
+        "tp": 50
+      },
+      "calibration_curve": {
+        "mean_predicted": [
+          0.0419,
+          0.0534,
+          0.0755,
+          0.2362,
+          0.9023,
+          0.9827,
+          0.993,
+          0.9949,
+          0.9956,
+          0.9959
+        ],
+        "observed_fraction": [
+          0.0,
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  "source": "UCI #336 \u2014 Chronic Kidney Disease",
+  "positive_means": "chronic kidney disease",
+  "caveat": "400 rows with heavy missingness; serum creatinine / hemoglobin / specific gravity are near-diagnostic.",
+  "rows_raw": 399,
+  "duplicates_dropped": 0,
+  "class_balance": {
+    "positive": 250,
+    "negative": 149
+  },
+  "missing_rate": {
+    "age": 0.0226,
+    "bp": 0.0301,
+    "sg": 0.1178,
+    "al": 0.1153,
+    "su": 0.1228,
+    "rbc": 0.381,
+    "pc": 0.1629,
+    "pcc": 0.01,
+    "ba": 0.01,
+    "bgr": 0.1103,
+    "bu": 0.0476,
+    "sc": 0.0426,
+    "sod": 0.218,
+    "pot": 0.2206,
+    "hemo": 0.1303,
+    "pcv": 0.1779,
+    "wc": 0.2657,
+    "rc": 0.3283,
+    "htn": 0.005,
+    "dm": 0.005,
+    "cad": 0.005,
+    "appet": 0.0025,
+    "pe": 0.0025,
+    "ane": 0.0025
+  },
+  "leaderboard": [
+    {
+      "model": "extra_trees",
+      "cv_roc_auc": 1.0,
+      "cv_pr_auc": 1.0,
+      "cv_brier": 0.030912198633633904,
+      "best_params": {
+        "max_depth": 8,
+        "max_features": "sqrt",
+        "min_samples_leaf": 8,
+        "min_samples_split": 6,
+        "n_estimators": 421
+      },
+      "fit_seconds": 13.0
+    },
+    {
+      "model": "logistic_regression",
+      "cv_roc_auc": 0.9999159663865546,
+      "cv_pr_auc": 0.999950495049505,
+      "cv_brier": 0.023090539630575575,
+      "best_params": {
+        "C": 0.074593
+      },
+      "fit_seconds": 0.7
+    },
+    {
+      "model": "soft_voting",
+      "cv_roc_auc": 0.9999159663865546,
+      "cv_pr_auc": 0.999950495049505,
+      "cv_brier": 0.013720294347584858,
+      "best_params": {
+        "members": [
+          "extra_trees",
+          "logistic_regression",
+          "hist_gradient_boosting"
+        ]
+      },
+      "fit_seconds": 1.7
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "cv_roc_auc": 0.9997058823529412,
+      "cv_pr_auc": 0.9998282975367068,
+      "cv_brier": 0.0074083358203934175,
+      "best_params": {
+        "l2_regularization": 0.074593,
+        "learning_rate": 0.213325,
+        "max_features": 0.865997,
+        "max_iter": 170,
+        "max_leaf_nodes": 45,
+        "min_samples_leaf": 23
+      },
+      "fit_seconds": 3.6
+    },
+    {
+      "model": "random_forest",
+      "cv_roc_auc": 0.9995378151260503,
+      "cv_pr_auc": 0.9997244772948557,
+      "cv_brier": 0.00995063321377222,
+      "best_params": {
+        "max_depth": 8,
+        "max_features": "sqrt",
+        "min_samples_leaf": 1,
+        "min_samples_split": 11,
+        "n_estimators": 321
+      },
+      "fit_seconds": 23.5
+    },
+    {
+      "model": "xgboost",
+      "cv_roc_auc": 0.9991176470588234,
+      "cv_pr_auc": 0.9994939422659471,
+      "cv_brier": 0.011057952418923378,
+      "best_params": {
+        "colsample_bytree": 0.585262,
+        "gamma": 0.00019,
+        "learning_rate": 0.212073,
+        "max_depth": 5,
+        "min_child_weight": 2,
+        "n_estimators": 495,
+        "reg_alpha": 0.002459,
+        "reg_lambda": 7.026263,
+        "subsample": 0.776061
+      },
+      "fit_seconds": 1.5
+    }
+  ],
+  "feature_importance": {
+    "dm": 0.1597,
+    "htn": 0.1567,
+    "sg": 0.1535,
+    "hemo": 0.098,
+    "al": 0.0841,
+    "pcv": 0.071,
+    "appet": 0.0505,
+    "pe": 0.0443,
+    "pc": 0.0353,
+    "rc": 0.0256,
+    "ane": 0.0189,
+    "bp": 0.0153,
+    "sod": 0.0149,
+    "rbc": 0.0142,
+    "sc": 0.014,
+    "bgr": 0.0127,
+    "bu": 0.0091,
+    "su": 0.0075,
+    "pcc": 0.0052,
+    "cad": 0.0036,
+    "age": 0.0017,
+    "pot": 0.0015,
+    "ba": 0.0013,
+    "wc": 0.0012
+  },
+  "train_seconds": 56.4
+}

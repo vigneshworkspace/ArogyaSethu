@@ -8,6 +8,7 @@ class UserRole(models.TextChoices):
     DOCTOR = "doctor", "Doctor"
     PATIENT = "patient", "Patient"
     PHARMACY = "pharmacy", "Pharmacy"
+    ADMIN = "admin", "Admin"
 
 
 class UserManager(BaseUserManager):
@@ -57,6 +58,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         max_length=20,
         choices=UserRole.choices,
         default=UserRole.PATIENT,
+    )
+    # Clerk user id (the JWT `sub`). Identity lives in Clerk; role/verification
+    # stay in Django. Null for seeded/legacy accounts until they sign in via
+    # Clerk and get linked by matching email.
+    clerk_id = models.CharField(
+        max_length=255, unique=True, null=True, blank=True, db_index=True
     )
     # Cached initials for avatar display (frontend User.initials).
     initials = models.CharField(max_length=4, blank=True)

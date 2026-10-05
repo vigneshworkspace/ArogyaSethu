@@ -23,9 +23,9 @@ class RoleIsolationTests(APITestCase):
         )
 
     def _auth(self, email):
-        resp = self.client.post("/api/auth/login/", {"email": email, "password": "pw123456"}, format="json")
-        token = resp.json()["access"]
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        # Clerk owns identity now; simplejwt Bearer tokens no longer
+        # authenticate. Authenticate directly as the user under test.
+        self.client.force_authenticate(user=User.objects.get(email=email))
 
     def test_patient_sees_only_own_record(self):
         self._auth("p1@example.com")

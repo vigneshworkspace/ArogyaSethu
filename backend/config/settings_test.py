@@ -32,6 +32,7 @@ STORAGES = {
 
 # Keep third-party integrations inert during tests (AI falls back to canned
 # replies; Agora token signing stays stubbed).
+GROQ_API_KEY = ""
 GEMINI_API_KEY = ""
 AGORA_APP_ID = ""
 AGORA_APP_CERTIFICATE = ""

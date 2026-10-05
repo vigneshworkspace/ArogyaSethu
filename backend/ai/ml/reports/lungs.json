@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "disease": "lungs",
+  "label": "Respiratory",
+  "features": [
+    "gender",
+    "age",
+    "smoking",
+    "yellow_fingers",
+    "anxiety",
+    "peer_pressure",
+    "chronic_disease",
+    "fatigue",
+    "allergy",
+    "wheezing",
+    "alcohol",
+    "coughing",
+    "shortness_of_breath",
+    "swallowing_difficulty",
+    "chest_pain"
+  ],
+  "derived_features": [
+    "symptom_burden",
+    "respiratory_symptom_count"
+  ],
+  "model": "hist_gradient_boosting",
+  "calibration": "sigmoid",
+  "threshold": 0.7695126626892935,
+  "threshold_rule": "max specificity subject to recall >= 0.9 (out-of-fold, calibrated)",
+  "youden_threshold": 0.8804592488818219,
+  "trained_rows": 276,
+  "positive_rate": 0.8623,
+  "metrics": {
+    "cross_validated": {
+      "roc_auc": 0.9500877192982456,
+      "pr_auc": 0.9919596755789647,
+      "brier": 0.05966883157180606,
+      "log_loss": 0.20476814153843212,
+      "threshold": 0.7695126626892935,
+      "accuracy": 0.8954545454545455,
+      "balanced_accuracy": 0.855263157894737,
+      "precision": 0.9664804469273743,
+      "recall": 0.9105263157894737,
+      "specificity": 0.8,
+      "npv": 0.5853658536585366,
+      "f1": 0.9376693766937669,
+      "f2": 0.9211927582534611,
+      "mcc": 0.6261799412607831,
+      "confusion": {
+        "tn": 24,
+        "fp": 6,
+        "fn": 17,
+        "tp": 173
+      },
+      "calibration_curve": {
+        "mean_predicted": [
+          0.3569,
+          0.6882,
+          0.8293,
+          0.914,
+          0.953,
+          0.9612,
+          0.9661,
+          0.9695,
+          0.9729,
+          0.9764
+        ],
+        "observed_fraction": [
+          0.2273,
+          0.6818,
+          0.8182,
+          0.9091,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "held_out": {
+      "roc_auc": 0.9661458333333333,
+      "pr_auc": 0.9947142276431875,
+      "brier": 0.05053268189077224,
+      "log_loss": 0.17543519897304719,
+      "threshold": 0.7695126626892935,
+      "accuracy": 0.9107142857142857,
+      "balanced_accuracy": 0.9479166666666667,
+      "precision": 1.0,
+      "recall": 0.8958333333333334,
+      "specificity": 1.0,
+      "npv": 0.6153846153846154,
+      "f1": 0.945054945054945,
+      "f2": 0.9148936170212766,
+      "mcc": 0.7424837043882184,
+      "confusion": {
+        "tn": 8,
+        "fp": 0,
+        "fn": 5,
+        "tp": 43
+      },
+      "calibration_curve": {
+        "mean_predicted": [
+          0.3324,
+          0.6437,
+          0.8193,
+          0.9463,
+          0.9614,
+          0.9666,
+          0.9726,
+          0.9763,
+          0.9782,
+          0.9812
+        ],
+        "observed_fraction": [
+          0.1667,
+          0.6667,
+          0.8,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  "source": "Kaggle lung cancer survey (mysarahmadbhat/lung-cancer)",
+  "positive_means": "lung cancer reported",
+  "caveat": "SYMPTOM SURVEY, not imaging. Risk stratification / referral triage only \u2014 it cannot rule cancer in or out.",
+  "rows_raw": 309,
+  "duplicates_dropped": 33,
+  "class_balance": {
+    "positive": 238,
+    "negative": 38
+  },
+  "missing_rate": {},
+  "leaderboard": [
+    {
+      "model": "hist_gradient_boosting",
+      "cv_roc_auc": 0.9528947368421051,
+      "cv_pr_auc": 0.9924641937332851,
+      "cv_brier": 0.07649019612895776,
+      "best_params": {
+        "l2_regularization": 42.805975,
+        "learning_rate": 0.081314,
+        "max_features": 0.95748,
+        "max_iter": 350,
+        "max_leaf_nodes": 14,
+        "min_samples_leaf": 16
+      },
+      "fit_seconds": 3.1
+    },
+    {
+      "model": "soft_voting",
+      "cv_roc_auc": 0.9489473684210527,
+      "cv_pr_auc": 0.9918182576622618,
+      "cv_brier": 0.06307621145253313,
+      "best_params": {
+        "members": [
+          "hist_gradient_boosting",
+          "xgboost",
+          "random_forest"
+        ]
+      },
+      "fit_seconds": 5.3
+    },
+    {
+      "model": "xgboost",
+      "cv_roc_auc": 0.9449122807017544,
+      "cv_pr_auc": 0.9910003146452048,
+      "cv_brier": 0.06152549758553505,
+      "best_params": {
+        "colsample_bytree": 0.632601,
+        "gamma": 0.00112,
+        "learning_rate": 0.229198,
+        "max_depth": 6,
+        "min_child_weight": 3,
+        "n_estimators": 587,
+        "reg_alpha": 4.211096,
+        "reg_lambda": 1.487364,
+        "subsample": 0.740031
+      },
+      "fit_seconds": 1.0
+    },
+    {
+      "model": "random_forest",
+      "cv_roc_auc": 0.9426315789473685,
+      "cv_pr_auc": 0.9908117146650361,
+      "cv_brier": 0.07016041847548526,
+      "best_params": {
+        "max_depth": null,
+        "max_features": 0.6,
+        "min_samples_leaf": 2,
+        "min_samples_split": 9,
+        "n_estimators": 687
+      },
+      "fit_seconds": 23.9
+    },
+    {
+      "model": "logistic_regression",
+      "cv_roc_auc": 0.9384210526315789,
+      "cv_pr_auc": 0.9902218908075447,
+      "cv_brier": 0.1028019099460048,
+      "best_params": {
+        "C": 0.033206
+      },
+      "fit_seconds": 0.5
+    },
+    {
+      "model": "extra_trees",
+      "cv_roc_auc": 0.9257894736842106,
+      "cv_pr_auc": 0.9876246390714245,
+      "cv_brier": 0.07963842678811903,
+      "best_params": {
+        "max_depth": null,
+        "max_features": 0.4,
+        "min_samples_leaf": 2,
+        "min_samples_split": 5,
+        "n_estimators": 615
+      },
+      "fit_seconds": 13.3
+    }
+  ],
+  "feature_importance": null,
+  "train_seconds": 55.3
+}

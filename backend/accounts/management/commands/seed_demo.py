@@ -8,16 +8,31 @@ Creates:
 
 Idempotent: safe to run repeatedly (uses get_or_create / update_or_create).
 
-Demo credentials (documented in backend/README.md):
-  doctor@arogya.test   / Demo@1234   (role=doctor)
-  patient@arogya.test  / Demo@1234   (role=patient)
-  pharmacy@arogya.test / Demo@1234   (role=pharmacy)
+Demo accounts (roles + verification profiles):
+  admin@arogya.test     (role=admin, staff+superuser)
+  doctor@arogya.test    (role=doctor, approved directory doctor)
+  patient@arogya.test   (role=patient)
+  pharmacy@arogya.test  (role=pharmacy, approved)
+  doctor2@arogya.test   (role=doctor, PENDING verification)
+  pharmacy2@arogya.test (role=pharmacy, PENDING verification)
+
+NOTE (Clerk auth): the seeded passwords below are NO LONGER used for SPA login —
+Clerk is now the identity provider, so real login happens via Clerk sign-in. The
+password is still set here so the deprecated simplejwt endpoints and the Django
+/admin/ site keep working. A seeded account adopts a Clerk identity lazily: on
+first Clerk sign-in with a matching email its `clerk_id` is linked and its role
+is preserved. Mint the platform admin with `python manage.py set_role
+admin@arogya.test admin`. The pending applicant rows (doctor2/pharmacy2) render
+in the admin verification queue regardless of the auth mechanism.
+
+A fresh seed leaves >=2 pending applications in the admin review queue.
 """
 from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 from clinical.models import (
     Allergy,
@@ -28,7 +43,7 @@ from clinical.models import (
     Medication,
     Patient,
 )
-from pharmacy.models import InventoryItem, Prescription
+from pharmacy.models import InventoryItem, Pharmacy, Prescription
 
 User = get_user_model()
 
@@ -49,15 +64,17 @@ PATIENTS = [
     {"id": "p6", "name": "Emily White", "mrn": "MRN006", "age": 41, "gender": "Female", "location": "Philadelphia, PA", "phone": "555-0106", "email": "emily.w@example.com"},
 ]
 
+# Real Indian cities + coordinates so the doctor map / "near me" search works
+# out of the box.
 DOCTORS = [
-    {"name": "Dr. Sarah Chen", "speciality": "Cardiologist", "hospital_name": "Metropolis General", "city": "Metropolis", "status": "free"},
-    {"name": "Dr. Michael Ramirez", "speciality": "Neurologist", "hospital_name": "Metropolis General", "city": "Metropolis", "status": "busy"},
-    {"name": "Dr. Jessica Patel", "speciality": "Pediatrician", "hospital_name": "City Children's Hospital", "city": "Metropolis", "status": "free"},
-    {"name": "Dr. David Rodriguez", "speciality": "Orthopedic Surgeon", "hospital_name": "Metropolis General", "city": "Metropolis", "status": "unavailable"},
-    {"name": "Dr. Linda Harris", "speciality": "Dermatologist", "hospital_name": "Central City Medical", "city": "Central City", "status": "free"},
-    {"name": "Dr. Kevin Lee", "speciality": "General Practitioner", "hospital_name": "Northtown Clinic", "city": "Northtown", "status": "busy"},
-    {"name": "Dr. Olivia Martinez", "speciality": "Oncologist", "hospital_name": "St. Jude's Medical Center", "city": "Central City", "status": "free"},
-    {"name": "Dr. Ben Carter", "speciality": "Gastroenterologist", "hospital_name": "Bayview Hospital", "city": "Bayview", "status": "unavailable"},
+    {"name": "Dr. Sarah Chen", "speciality": "Cardiologist", "hospital_name": "Pune General", "city": "Pune", "status": "free", "latitude": 18.5204, "longitude": 73.8567},
+    {"name": "Dr. Michael Ramirez", "speciality": "Neurologist", "hospital_name": "Pune General", "city": "Pune", "status": "busy", "latitude": 18.5310, "longitude": 73.8446},
+    {"name": "Dr. Jessica Patel", "speciality": "Pediatrician", "hospital_name": "City Children's Hospital", "city": "Mumbai", "status": "free", "latitude": 19.0760, "longitude": 72.8777},
+    {"name": "Dr. David Rodriguez", "speciality": "Orthopedic Surgeon", "hospital_name": "Nashik Ortho Centre", "city": "Nashik", "status": "unavailable", "latitude": 19.9975, "longitude": 73.7898},
+    {"name": "Dr. Linda Harris", "speciality": "Dermatologist", "hospital_name": "Central Medical", "city": "Nagpur", "status": "free", "latitude": 21.1458, "longitude": 79.0882},
+    {"name": "Dr. Kevin Lee", "speciality": "General Practitioner", "hospital_name": "Northtown Clinic", "city": "Hyderabad", "status": "busy", "latitude": 17.3850, "longitude": 78.4867},
+    {"name": "Dr. Olivia Martinez", "speciality": "Oncologist", "hospital_name": "St. Jude's Medical Center", "city": "Bengaluru", "status": "free", "latitude": 12.9716, "longitude": 77.5946},
+    {"name": "Dr. Ben Carter", "speciality": "Gastroenterologist", "hospital_name": "Bayview Hospital", "city": "Jaipur", "status": "unavailable", "latitude": 26.9124, "longitude": 75.7873},
 ]
 
 CONSULTATIONS = [
@@ -121,6 +138,21 @@ class Command(BaseCommand):
             accounts[acc["role"]] = user
             self.stdout.write(f"  {'created' if created else 'updated'}: {acc['email']}")
 
+        # Platform admin — the only account that reviews provider applications.
+        # Also staff+superuser so the Django /admin/ site works out of the box.
+        admin_user, admin_created = User.objects.get_or_create(
+            email="admin@arogya.test",
+            defaults={"name": "Platform Admin", "role": "admin"},
+        )
+        admin_user.name = "Platform Admin"
+        admin_user.role = "admin"
+        admin_user.is_staff = True
+        admin_user.is_superuser = True
+        admin_user.set_password(DEMO_PASSWORD)
+        admin_user.save()
+        accounts["admin"] = admin_user
+        self.stdout.write(f"  {'created' if admin_created else 'updated'}: admin@arogya.test")
+
         self.stdout.write("Seeding patients...")
         patient_by_mrn = {}
         for p in PATIENTS:
@@ -144,6 +176,8 @@ class Command(BaseCommand):
 
         self.stdout.write("Seeding doctors...")
         for d in DOCTORS:
+            # Seeded directory doctors are pre-approved so they keep showing to
+            # patients (the patient-facing list filters approved only).
             Doctor.objects.update_or_create(
                 name=d["name"],
                 defaults={
@@ -151,17 +185,23 @@ class Command(BaseCommand):
                     "hospital_name": d["hospital_name"],
                     "city": d["city"],
                     "status": d["status"],
+                    "latitude": d.get("latitude"),
+                    "longitude": d.get("longitude"),
+                    "verification_status": "approved",
                 },
             )
-        # Link the demo doctor account to a directory entry (Dr. Sarah Chen).
+        # Link the demo doctor account to a directory entry.
         demo_doctor_dir, _ = Doctor.objects.update_or_create(
             name="Dr. Emily Carter",
             defaults={
                 "speciality": "General Practitioner",
                 "hospital_name": "Arogya Telehealth",
-                "city": "Metropolis",
+                "city": "Pune",
                 "status": "free",
+                "latitude": 18.5090,
+                "longitude": 73.8310,
                 "user": accounts["doctor"],
+                "verification_status": "approved",
             },
         )
 
@@ -194,6 +234,27 @@ class Command(BaseCommand):
                     "quantity": item["quantity"],
                     "price": item["price"],
                     "low_stock_threshold": item["low_stock_threshold"],
+                },
+            )
+
+        self.stdout.write("Seeding prescription queue...")
+        from pharmacy.models import Prescription
+
+        for patient_name, med_name, dosage, qty, instructions in [
+            ("John Doe", "Amoxicillin 500mg", "500mg twice daily", 21, "After food. Finish the full course."),
+            ("Maria Garcia", "Cetirizine 10mg", "10mg at night", 30, ""),
+            ("David Lee", "Lisinopril 10mg", "10mg every morning", 90, "Monitor blood pressure weekly."),
+        ]:
+            item = InventoryItem.objects.filter(name=med_name).first()
+            Prescription.objects.update_or_create(
+                patient_name=patient_name,
+                medication=med_name,
+                defaults={
+                    "doctor_name": "Dr. Emily Carter",
+                    "inventory_item": item,
+                    "dosage": dosage,
+                    "quantity": qty,
+                    "instructions": instructions,
                 },
             )
 
@@ -239,7 +300,74 @@ class Command(BaseCommand):
             },
         )
 
+        self.stdout.write("Seeding provider verification profiles...")
+        # Primary demo pharmacy account -> an approved Pharmacy profile so the
+        # pharmacy console demo is not gated.
+        Pharmacy.objects.update_or_create(
+            user=accounts["pharmacy"],
+            defaults={
+                "name": "Central Pharmacy",
+                "address": "12 Market Road",
+                "city": "Metropolis",
+                "pincode": "100001",
+                "phone": "555-0150",
+                "verification_status": "approved",
+            },
+        )
+
+        # A pending doctor applicant (populates the admin review queue).
+        pending_doctor, _ = User.objects.get_or_create(
+            email="doctor2@arogya.test",
+            defaults={"name": "Dr. Anil Kumar", "role": "doctor"},
+        )
+        pending_doctor.name = "Dr. Anil Kumar"
+        pending_doctor.role = "doctor"
+        pending_doctor.set_password(DEMO_PASSWORD)
+        pending_doctor.save()
+        Doctor.objects.update_or_create(
+            user=pending_doctor,
+            defaults={
+                "name": "Dr. Anil Kumar",
+                "speciality": "General Practitioner",
+                "hospital_name": "Rural Health Centre",
+                "city": "Nabarangpur",
+                "qualification": "MBBS",
+                "registration_council": "Odisha Medical Council",
+                "credential_number": "OMC-2019-4471",
+                "verification_status": "pending",
+                "submitted_at": timezone.now(),
+            },
+        )
+        self.stdout.write("  created/updated pending doctor: doctor2@arogya.test")
+
+        # A pending pharmacy applicant.
+        pending_pharmacy, _ = User.objects.get_or_create(
+            email="pharmacy2@arogya.test",
+            defaults={"name": "Janata Medical Store", "role": "pharmacy"},
+        )
+        pending_pharmacy.name = "Janata Medical Store"
+        pending_pharmacy.role = "pharmacy"
+        pending_pharmacy.set_password(DEMO_PASSWORD)
+        pending_pharmacy.save()
+        Pharmacy.objects.update_or_create(
+            user=pending_pharmacy,
+            defaults={
+                "name": "Janata Medical Store",
+                "address": "5 Station Bazaar",
+                "city": "Nabarangpur",
+                "pincode": "764059",
+                "phone": "555-0202",
+                "credential_number": "DL-PH-2021-8890",
+                "verification_status": "pending",
+                "submitted_at": timezone.now(),
+            },
+        )
+        self.stdout.write("  created/updated pending pharmacy: pharmacy2@arogya.test")
+
         self.stdout.write(self.style.SUCCESS("Demo seed complete."))
         self.stdout.write("Demo credentials (password for all: %s):" % DEMO_PASSWORD)
         for acc in DEMO_ACCOUNTS:
             self.stdout.write(f"  {acc['role']:8s} {acc['email']}")
+        self.stdout.write("  admin    admin@arogya.test")
+        self.stdout.write("  doctor   doctor2@arogya.test   (pending verification)")
+        self.stdout.write("  pharmacy pharmacy2@arogya.test  (pending verification)")

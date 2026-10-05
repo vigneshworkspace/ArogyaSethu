@@ -75,6 +75,7 @@ LOCAL_APPS = [
     "accounts",
     "clinical",
     "pharmacy",
+    "providers",
     "ai",
     "video",
 ]
@@ -154,6 +155,11 @@ USE_TZ = True
 # --------------------------------------------------------------------------
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Uploaded credential / ID-proof documents (served via static() under DEBUG;
+# behind a real object store or authenticated proxy in production).
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {
@@ -167,8 +173,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Django REST Framework — camelCase JSON globally (matches types.ts)
 # --------------------------------------------------------------------------
 REST_FRAMEWORK = {
+    # Clerk owns identity: every API token is a Clerk-issued JWT verified via
+    # JWKS. SessionAuthentication stays for the Django admin / browsable API.
+    # simplejwt is left installed (its /api/auth/login|refresh endpoints remain
+    # mounted) but is no longer a default authenticator — its Bearer tokens no
+    # longer authenticate API requests.
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "core.authentication.ClerkJWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
@@ -227,6 +238,11 @@ CORS_ALLOW_CREDENTIALS = True
 # --------------------------------------------------------------------------
 # Third-party integrations (read from env; safe placeholders for demo)
 # --------------------------------------------------------------------------
+# Groq — primary AI engine (OpenAI-compatible API). Falls back to Gemini,
+# then to a canned reply, when this is empty.
+GROQ_API_KEY = env("GROQ_API_KEY", default="")
+GROQ_MODEL = env("GROQ_MODEL", default="llama-3.3-70b-versatile")
+
 # Google GenAI — AI engine falls back to a canned reply when this is empty.
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 GEMINI_MODEL = env("GEMINI_MODEL", default="gemini-1.5-flash")
@@ -234,6 +250,20 @@ GEMINI_MODEL = env("GEMINI_MODEL", default="gemini-1.5-flash")
 # Agora — token signing is a STUB until the user wires their certificate.
 AGORA_APP_ID = env("AGORA_APP_ID", default="")
 AGORA_APP_CERTIFICATE = env("AGORA_APP_CERTIFICATE", default="")
+
+# --------------------------------------------------------------------------
+# Clerk identity provider — the backend verifies Clerk-issued JWTs against the
+# instance JWKS (public keys only; no secret key is needed for verification).
+# Role and verificationStatus remain Django's source of truth.
+# --------------------------------------------------------------------------
+CLERK_ISSUER = env(
+    "CLERK_ISSUER",
+    default="https://sweeping-minnow-55.clerk.accounts.dev",
+)
+CLERK_JWKS_URL = env(
+    "CLERK_JWKS_URL",
+    default=CLERK_ISSUER + "/.well-known/jwks.json",
+)
 
 # --------------------------------------------------------------------------
 # Production security hardening (only when DEBUG is off)

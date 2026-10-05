@@ -7,6 +7,7 @@ from .views import (
     HealthRecordViewSet,
     LabResultViewSet,
     MedicationViewSet,
+    PainReportViewSet,
     PatientViewSet,
 )
 
@@ -18,5 +19,6 @@ router.register("health-records", HealthRecordViewSet, basename="healthrecord")
 router.register("medications", MedicationViewSet, basename="medication")
 router.register("allergies", AllergyViewSet, basename="allergy")
 router.register("lab-results", LabResultViewSet, basename="labresult")
+router.register("pain-reports", PainReportViewSet, basename="painreport")
 
 urlpatterns = router.urls

@@ -1,4 +1,6 @@
 """Root URL configuration — mounts every app router under /api/."""
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import (
@@ -26,6 +28,14 @@ urlpatterns = [
     path("api/auth/", include("accounts.urls")),
     path("api/", include("clinical.urls")),
     path("api/", include("pharmacy.urls")),
+    # Provider self-service onboarding + admin verification review.
+    path("api/providers/", include("providers.urls")),
+    path("api/admin/", include("providers.admin_urls")),
     path("api/ai/", include("ai.urls")),
     path("api/video/", include("video.urls")),
 ]
+
+# Serve uploaded credential documents in local dev. In production these sit
+# behind an authenticated proxy / object store instead.
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

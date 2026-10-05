@@ -18,6 +18,7 @@ from .models import (
     HealthRecord,
     LabResult,
     Medication,
+    PainReport,
     Patient,
 )
 from .serializers import (
@@ -27,8 +28,40 @@ from .serializers import (
     HealthRecordSerializer,
     LabResultSerializer,
     MedicationSerializer,
+    PainReportSerializer,
     PatientSerializer,
 )
+
+
+@extend_schema(tags=["clinical"])
+class PainReportViewSet(viewsets.ModelViewSet):
+    """3D pain locator reports. Patients create/read their own; approved
+    doctors read all recent reports (demo-scale visibility).
+
+    # ponytail: doctor sees all reports; scope to their consulted patients
+    # when the doctor-patient relationship matters.
+    """
+
+    serializer_class = PainReportSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return PainReport.objects.none()
+        user = self.request.user
+        if user.role == "patient":
+            return PainReport.objects.filter(user=user)
+        if user.role == "admin":
+            return PainReport.objects.all()
+        if user.role == "doctor":
+            profile = getattr(user, "doctor_profile", None)
+            if profile and profile.verification_status == "approved":
+                return PainReport.objects.all()
+        return PainReport.objects.none()
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user, patient_name=self.request.user.name)
 
 
 def _doctor_consultations(user):
@@ -80,6 +113,17 @@ class DoctorViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "speciality", "city", "hospital_name"]
     ordering_fields = ["name", "speciality", "city"]
 
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Doctor.objects.none()  # schema-gen has no real user
+        qs = Doctor.objects.all()
+        # Doctors and admins may see the full directory (admins review
+        # applicants; a doctor listing their own entry is harmless). Everyone
+        # else (patients, pharmacy) only sees approved providers.
+        if self.request.user.role in ("doctor", "admin"):
+            return qs
+        return qs.filter(verification_status="approved")
+
     def get_permissions(self):
         # All roles may read the directory; only doctors may mutate it.
         if self.request.method in permissions.SAFE_METHODS:
@@ -96,6 +140,21 @@ class ConsultationViewSet(viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ["status"]
     search_fields = ["title", "patient_name", "doctor", "complaint"]
+
+    def get_permissions(self):
+        # Reads stay scoped by get_queryset (patient sees own, doctor sees
+        # theirs). Writes (the consult capability) require an APPROVED doctor —
+        # a pending/rejected doctor, or any patient/pharmacy, must not create or
+        # modify consultations server-side (spec §5 server-side gating).
+        if self.request.method in permissions.SAFE_METHODS:
+            return [permissions.IsAuthenticated()]
+        from core.permissions import IsApprovedDoctor
+
+        return [IsApprovedDoctor()]
+
+    # Object-level ownership is enforced by get_queryset: for a doctor it
+    # returns only their own consultations, so get_object() 404s on anything
+    # outside that scope — a doctor cannot mutate another doctor's consultation.
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

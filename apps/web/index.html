@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Medic AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Frosted Care display + body faces (design.md §4). Loaded here rather
+         than via @import so the request is preconnected and not chained
+         behind the bundled CSS. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=League+Spartan:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+<!-- Design system styles are bundled via index.tsx -> styles/command-deck.css, then styles/frosted.css -->
+</head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>

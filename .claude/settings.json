@@ -8,7 +8,12 @@
       "Bash(npx tsc *)",
       "PowerShell(try { $r = Invoke-WebRequest -Uri \"http://127.0.0.1:8000/api/health/\" -UseBasicParsing -TimeoutSec 8; \"backend health -> $\\($r.StatusCode\\) | $\\($r.Content\\)\" } catch { \"backend health -> ERR $\\($_.Exception.Message\\)\" })",
       "mcp__context7__resolve-library-id",
-      "mcp__context7__query-docs"
+      "mcp__context7__query-docs",
+      "Read(//c/Users/vicky/AppData/Local/Temp/claude/fs/app/**)",
+      "Bash(rm -f /c/Users/vicky/AppData/Local/Temp/claude/fs/dev.log)",
+      "Bash(EXPO_PUBLIC_DEMO_BYPASS=1 npx expo start --web --port 8100)",
+      "Bash(tee /c/Users/vicky/AppData/Local/Temp/claude/fs/dev.log)",
+      "Bash(docker system *)"
     ],
     "additionalDirectories": [
       "c:\\Users\\vicky\\Desktop\\samsung-lap-19-4\\samsung-lap-19-4\\temp\\sih project\\arogya-sethu---ai-health-assistant\\.claude"

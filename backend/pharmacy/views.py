@@ -10,10 +10,21 @@ from rest_framework import filters, permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from core.permissions import IsDoctorOrPharmacy, IsPharmacy
+from core.permissions import IsApprovedPharmacy, IsApprovedProvider, IsDoctorOrPharmacy
 
-from .models import InventoryItem, Prescription, PrescriptionStatus
-from .serializers import InventoryItemSerializer, PrescriptionSerializer
+from .models import InventoryItem, Prescription, PrescriptionStatus, Sale
+from .serializers import InventoryItemSerializer, PrescriptionSerializer, SaleSerializer
+
+
+@extend_schema(tags=["pharmacy"])
+class SaleViewSet(viewsets.ModelViewSet):
+    """Pharmacy POS billing: create a bill (atomically decrements stock) and
+    browse past sales. Approved pharmacy only."""
+
+    queryset = Sale.objects.prefetch_related("items").all()
+    serializer_class = SaleSerializer
+    permission_classes = [IsApprovedPharmacy]
+    http_method_names = ["get", "post", "head", "options"]
 
 
 @extend_schema(tags=["pharmacy"])
@@ -26,10 +37,12 @@ class InventoryItemViewSet(viewsets.ModelViewSet):
     ordering_fields = ["name", "quantity", "price"]
 
     def get_permissions(self):
-        # Doctor + pharmacy may read; only pharmacy may mutate stock.
+        # Doctor + pharmacy may read; only an APPROVED pharmacy may mutate stock.
+        # Role alone is insufficient — an unverified/rejected/suspended pharmacy
+        # must not retain write capability (spec §5 server-side gating).
         if self.request.method in permissions.SAFE_METHODS:
             return [IsDoctorOrPharmacy()]
-        return [IsPharmacy()]
+        return [IsApprovedPharmacy()]
 
     @extend_schema(responses=InventoryItemSerializer(many=True))
     @action(detail=False, methods=["get"], url_path="low-stock")
@@ -56,18 +69,38 @@ class PrescriptionViewSet(viewsets.ModelViewSet):
     search_fields = ["patient_name", "medication", "doctor_name"]
 
     def get_permissions(self):
-        # Doctor + pharmacy may create/read; only pharmacy may fill/reject.
+        # Only an APPROVED pharmacy may fill/reject; reads are open to doctor +
+        # pharmacy; writes (prescribe) require an APPROVED provider so an
+        # unverified/self-claimed doctor or pharmacy cannot touch the queue.
         if self.action in ("fill", "reject"):
-            return [IsPharmacy()]
-        return [IsDoctorOrPharmacy()]
+            return [IsApprovedPharmacy()]
+        if self.request.method in permissions.SAFE_METHODS:
+            return [IsDoctorOrPharmacy()]
+        return [IsApprovedProvider()]
 
     @extend_schema(responses=PrescriptionSerializer)
     @action(detail=True, methods=["post"])
     def fill(self, request, pk=None):
-        prescription = self.get_object()
-        prescription.status = PrescriptionStatus.FILLED
-        prescription.filled_by = request.user
-        prescription.save(update_fields=["status", "filled_by"])
+        """Fill a prescription; when it is linked to stock, decrement it
+        atomically and refuse to fill more than what's on hand."""
+        from django.db import transaction
+
+        with transaction.atomic():
+            prescription = (
+                Prescription.objects.select_for_update().select_related("inventory_item").get(pk=self.get_object().pk)
+            )
+            item = prescription.inventory_item
+            if item is not None:
+                if item.quantity < prescription.quantity:
+                    return Response(
+                        {"detail": f"Insufficient stock for {item.name} ({item.quantity} left)."},
+                        status=400,
+                    )
+                item.quantity -= prescription.quantity
+                item.save(update_fields=["quantity"])
+            prescription.status = PrescriptionStatus.FILLED
+            prescription.filled_by = request.user
+            prescription.save(update_fields=["status", "filled_by"])
         return Response(self.get_serializer(prescription).data)
 
     @extend_schema(responses=PrescriptionSerializer)

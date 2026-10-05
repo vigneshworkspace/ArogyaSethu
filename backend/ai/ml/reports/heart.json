@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "disease": "heart",
+  "label": "Heart Disease",
+  "features": [
+    "age",
+    "sex",
+    "cp",
+    "trestbps",
+    "chol",
+    "fbs",
+    "restecg",
+    "thalach",
+    "exang",
+    "oldpeak",
+    "slope",
+    "ca",
+    "thal"
+  ],
+  "derived_features": [
+    "chronotropic_index",
+    "rate_pressure_product",
+    "chol_per_year",
+    "st_per_hr"
+  ],
+  "model": "soft_voting",
+  "calibration": "sigmoid",
+  "threshold": 0.2567116280299011,
+  "threshold_rule": "max specificity subject to recall >= 0.9 (out-of-fold, calibrated)",
+  "youden_threshold": 0.6511294446814082,
+  "trained_rows": 303,
+  "positive_rate": 0.4587,
+  "metrics": {
+    "cross_validated": {
+      "roc_auc": 0.900763358778626,
+      "pr_auc": 0.8957125674613574,
+      "brier": 0.1238768061102029,
+      "log_loss": 0.39956971812188746,
+      "threshold": 0.2567116280299011,
+      "accuracy": 0.7644628099173554,
+      "balanced_accuracy": 0.774877931366481,
+      "precision": 0.684931506849315,
+      "recall": 0.9009009009009009,
+      "specificity": 0.648854961832061,
+      "npv": 0.8854166666666666,
+      "f1": 0.7782101167315175,
+      "f2": 0.847457627118644,
+      "mcc": 0.5599573664034143,
+      "confusion": {
+        "tn": 85,
+        "fp": 46,
+        "fn": 11,
+        "tp": 100
+      },
+      "calibration_curve": {
+        "mean_predicted": [
+          0.0836,
+          0.1094,
+          0.1493,
+          0.2208,
+          0.3088,
+          0.4619,
+          0.6824,
+          0.8005,
+          0.8795,
+          0.915
+        ],
+        "observed_fraction": [
+          0.04,
+          0.0,
+          0.25,
+          0.2083,
+          0.2083,
+          0.4583,
+          0.625,
+          0.8333,
+          1.0,
+          0.96
+        ]
+      }
+    },
+    "held_out": {
+      "roc_auc": 0.9577922077922078,
+      "pr_auc": 0.9516117127975937,
+      "brier": 0.09221426861322729,
+      "log_loss": 0.31699573498092887,
+      "threshold": 0.2567116280299011,
+      "accuracy": 0.7868852459016393,
+      "balanced_accuracy": 0.8003246753246753,
+      "precision": 0.6923076923076923,
+      "recall": 0.9642857142857143,
+      "specificity": 0.6363636363636364,
+      "npv": 0.9545454545454546,
+      "f1": 0.8059701492537313,
+      "f2": 0.8940397350993378,
+      "mcc": 0.6233232890104715,
+      "confusion": {
+        "tn": 21,
+        "fp": 12,
+        "fn": 1,
+        "tp": 27
+      },
+      "calibration_curve": {
+        "mean_predicted": [
+          0.0813,
+          0.1063,
+          0.1586,
+          0.2565,
+          0.427,
+          0.6554,
+          0.8138,
+          0.8674,
+          0.889,
+          0.919
+        ],
+        "observed_fraction": [
+          0.0,
+          0.0,
+          0.0,
+          0.1667,
+          0.1667,
+          0.5,
+          1.0,
+          0.8333,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  "source": "UCI #45 \u2014 Cleveland Heart Disease",
+  "positive_means": ">50% narrowing in any major vessel (angiographic grade 1-4)",
+  "caveat": "303 rows from one 1980s cohort; cp/slope/thal recoded into the UI's encoding.",
+  "rows_raw": 303,
+  "duplicates_dropped": 0,
+  "class_balance": {
+    "positive": 139,
+    "negative": 164
+  },
+  "missing_rate": {
+    "ca": 0.0132,
+    "thal": 0.0066
+  },
+  "leaderboard": [
+    {
+      "model": "soft_voting",
+      "cv_roc_auc": 0.902964032735025,
+      "cv_pr_auc": 0.8996708415671311,
+      "cv_brier": 0.12775573567759416,
+      "best_params": {
+        "members": [
+          "xgboost",
+          "extra_trees",
+          "logistic_regression"
+        ]
+      },
+      "fit_seconds": 2.7
+    },
+    {
+      "model": "xgboost",
+      "cv_roc_auc": 0.9012447562065883,
+      "cv_pr_auc": 0.9020420669956037,
+      "cv_brier": 0.13087008893489838,
+      "best_params": {
+        "colsample_bytree": 0.552747,
+        "gamma": 0.009195,
+        "learning_rate": 0.020201,
+        "max_depth": 5,
+        "min_child_weight": 7,
+        "n_estimators": 497,
+        "reg_alpha": 0.026619,
+        "reg_lambda": 28.022234,
+        "subsample": 0.708853
+      },
+      "fit_seconds": 2.7
+    },
+    {
+      "model": "extra_trees",
+      "cv_roc_auc": 0.9001444192283887,
+      "cv_pr_auc": 0.8960014632058357,
+      "cv_brier": 0.13570700824078533,
+      "best_params": {
+        "max_depth": 8,
+        "max_features": "log2",
+        "min_samples_leaf": 7,
+        "min_samples_split": 3,
+        "n_estimators": 686
+      },
+      "fit_seconds": 18.7
+    },
+    {
+      "model": "logistic_regression",
+      "cv_roc_auc": 0.8953992160099031,
+      "cv_pr_auc": 0.8908743690392534,
+      "cv_brier": 0.12784635715307693,
+      "best_params": {
+        "C": 0.1907
+      },
+      "fit_seconds": 0.6
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "cv_roc_auc": 0.890172615363455,
+      "cv_pr_auc": 0.8872774034821702,
+      "cv_brier": 0.13299906745103218,
+      "best_params": {
+        "l2_regularization": 0.326133,
+        "learning_rate": 0.011802,
+        "max_features": 0.639323,
+        "max_iter": 374,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 23
+      },
+      "fit_seconds": 4.2
+    },
+    {
+      "model": "random_forest",
+      "cv_roc_auc": 0.8832267381885702,
+      "cv_pr_auc": 0.8916200217645349,
+      "cv_brier": 0.13788112308536107,
+      "best_params": {
+        "max_depth": 12,
+        "max_features": 0.6,
+        "min_samples_leaf": 9,
+        "min_samples_split": 10,
+        "n_estimators": 456
+      },
+      "fit_seconds": 30.3
+    }
+  ],
+  "feature_importance": {
+    "thal": 0.1659,
+    "ca": 0.1318,
+    "cp": 0.1239,
+    "exang": 0.1178,
+    "st_per_hr": 0.0774,
+    "sex": 0.0772,
+    "oldpeak": 0.0591,
+    "thalach": 0.0491,
+    "slope": 0.0473,
+    "trestbps": 0.0408,
+    "chronotropic_index": 0.0339,
+    "age": 0.0228,
+    "rate_pressure_product": 0.0155,
+    "chol": 0.0126,
+    "chol_per_year": 0.01,
+    "restecg": 0.0099,
+    "fbs": 0.0051
+  },
+  "train_seconds": 81.3
+}

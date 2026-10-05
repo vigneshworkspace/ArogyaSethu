@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import InventoryItem, Prescription
+from .models import InventoryItem, Pharmacy, Prescription
+
+
+@admin.register(Pharmacy)
+class PharmacyAdmin(admin.ModelAdmin):
+    list_display = ["name", "city", "verification_status", "credential_number", "submitted_at"]
+    list_filter = ["verification_status", "city"]
+    search_fields = ["name", "city", "credential_number"]
 
 
 @admin.register(InventoryItem)

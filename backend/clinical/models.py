@@ -7,6 +7,8 @@ patient_name -> patientName on the wire.
 from django.conf import settings
 from django.db import models
 
+from core.models import VerifiableProvider
+
 
 class Patient(models.Model):
     """A patient directory record. Optionally linked to a login account."""
@@ -42,8 +44,12 @@ class DoctorStatus(models.TextChoices):
     UNAVAILABLE = "unavailable", "Unavailable"
 
 
-class Doctor(models.Model):
-    """A searchable doctor directory entry. Optionally linked to a login account."""
+class Doctor(VerifiableProvider):
+    """A searchable doctor directory entry. Optionally linked to a login account.
+
+    Inherits the verification fields (verification_status, credential_*, review
+    audit trail) from core.VerifiableProvider.
+    """
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -57,6 +63,12 @@ class Doctor(models.Model):
     # camelCases to hospitalName for the frontend Doctor type.
     hospital_name = models.CharField(max_length=200)
     city = models.CharField(max_length=120)
+    # Credential context surfaced during verification.
+    qualification = models.CharField(max_length=200, blank=True)
+    registration_council = models.CharField(max_length=120, blank=True)
+    # Clinic coordinates for the map / "near me" search. Null = not geocoded.
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
     status = models.CharField(
         max_length=20,
         choices=DoctorStatus.choices,
@@ -69,6 +81,32 @@ class Doctor(models.Model):
 
     def __str__(self):
         return f"{self.name} — {self.speciality} ({self.city})"
+
+
+class PainReport(models.Model):
+    """Patient-reported pain from the 3D body locator.
+
+    Stores ONLY the compact coordinate payload — a list of
+    {region, level, levelLabel, x, y, z} points — never the 3D model itself
+    (the GLB stays a static frontend asset).
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="pain_reports",
+    )
+    # Denormalized display name so the doctor list needs no join.
+    patient_name = models.CharField(max_length=150, blank=True)
+    points = models.JSONField(default=list)
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"PainReport({self.patient_name}, {len(self.points)} points)"
 
 
 class ConsultationStatus(models.TextChoices):

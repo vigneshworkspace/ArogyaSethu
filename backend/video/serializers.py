@@ -35,13 +35,23 @@ class CreateCallInviteSerializer(serializers.Serializer):
 
 class TokenRequestSerializer(serializers.Serializer):
     channel_name = serializers.CharField()
-    uid = serializers.IntegerField(required=False, default=0)
+    # No uid/account field: the identity a token is signed for is always the
+    # authenticated user, never client-supplied (see views.AgoraTokenView).
 
 
 class TokenResponseSerializer(serializers.Serializer):
     app_id = serializers.CharField(allow_blank=True)
     channel_name = serializers.CharField()
-    uid = serializers.IntegerField()
+    # String uid (the Django user id) — the SDK joins with this exact value.
+    uid = serializers.CharField()
+    token = serializers.CharField(allow_null=True)
+    expire_at = serializers.IntegerField()
+    stub = serializers.BooleanField()
+
+
+class RtmTokenResponseSerializer(serializers.Serializer):
+    app_id = serializers.CharField(allow_blank=True)
+    user_id = serializers.CharField()
     token = serializers.CharField(allow_null=True)
     expire_at = serializers.IntegerField()
     stub = serializers.BooleanField()

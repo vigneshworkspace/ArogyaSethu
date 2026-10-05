@@ -7,7 +7,8 @@ Endpoints (mounted under /api/video/):
   POST   calls/{id}/accept/      callee accepts
   POST   calls/{id}/decline/     callee declines
   POST   calls/{id}/end/         either party ends the call
-  POST   token/                  Agora RTC join payload (STUB token)
+  POST   token/                  Agora RTC join payload (signed)
+  POST   rtm-token/              Agora RTM login token for the current user
 """
 import uuid
 
@@ -22,10 +23,11 @@ from .models import CallInvite, CallStatus
 from .serializers import (
     CallInviteSerializer,
     CreateCallInviteSerializer,
+    RtmTokenResponseSerializer,
     TokenRequestSerializer,
     TokenResponseSerializer,
 )
-from .services import build_rtc_token
+from .services import build_rtc_token, build_rtm_token
 
 
 @extend_schema(tags=["video"])
@@ -104,8 +106,8 @@ class CallInviteViewSet(
 class AgoraTokenView(APIView):
     """Issue an Agora RTC join payload for a channel.
 
-    NOTE: token signing is a STUB (see video/services.py). The endpoint and
-    response shape are final; only the actual signature is TODO(user).
+    The token is signed for the *authenticated* user's id, so a caller can
+    never obtain a token that lets them join as somebody else.
     """
 
     permission_classes = [permissions.IsAuthenticated]
@@ -115,6 +117,21 @@ class AgoraTokenView(APIView):
         serializer.is_valid(raise_exception=True)
         payload = build_rtc_token(
             channel_name=serializer.validated_data["channel_name"],
-            uid=serializer.validated_data.get("uid", 0),
+            account=str(request.user.id),
         )
         return Response(payload, status=status.HTTP_200_OK)
+
+
+@extend_schema(tags=["video"], request=None, responses=RtmTokenResponseSerializer)
+class AgoraRtmTokenView(APIView):
+    """Issue an Agora RTM (Signaling) login token for the current user.
+
+    Fetched once per session by services/signaling.ts before rtm.login().
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        return Response(
+            build_rtm_token(user_id=str(request.user.id)), status=status.HTTP_200_OK
+        )

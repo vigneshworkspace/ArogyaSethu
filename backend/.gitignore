@@ -22,3 +22,7 @@ media/
 # Editors
 .vscode/
 .idea/
+
+# ML raw data + model backups (regenerable: fetch_nhanes.sh + prep_nhanes.py / train.py)
+ai/ml/data/nhanes/
+ai/ml/models/backup-*/

@@ -13,6 +13,7 @@ from .models import (
     HealthRecord,
     LabResult,
     Medication,
+    PainReport,
     Patient,
 )
 
@@ -27,7 +28,14 @@ class DoctorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Doctor
         # hospital_name -> hospitalName on the wire (camelCase renderer).
-        fields = ["id", "name", "speciality", "hospital_name", "city", "status"]
+        fields = ["id", "name", "speciality", "hospital_name", "city", "latitude", "longitude", "status"]
+
+
+class PainReportSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PainReport
+        fields = ["id", "patient_name", "points", "note", "created_at"]
+        read_only_fields = ["patient_name", "created_at"]
 
 
 class ConsultationSerializer(serializers.ModelSerializer):

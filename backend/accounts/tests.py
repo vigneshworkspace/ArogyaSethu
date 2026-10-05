@@ -16,7 +16,9 @@ class AuthFlowTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content)
         self.assertEqual(resp.json()["initials"], "TP")
 
-        # Login
+        # Login: the deprecated simplejwt endpoint still issues a token pair,
+        # but its Bearer token no longer authenticates API requests (Clerk owns
+        # identity). We only assert the endpoint still responds with the pair.
         resp = self.client.post(
             "/api/auth/login/",
             {"email": "t@example.com", "password": "secret123"},
@@ -27,12 +29,16 @@ class AuthFlowTests(APITestCase):
         self.assertIn("access", body)
         self.assertEqual(body["user"]["role"], "patient")
 
-        # Me (authenticated)
-        token = body["access"]
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        # Me (authenticated via force_authenticate, matching the Clerk flow).
+        user = User.objects.get(email="t@example.com")
+        self.client.force_authenticate(user=user)
         resp = self.client.get("/api/auth/me/")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        self.assertEqual(resp.json()["email"], "t@example.com")
+        me = resp.json()
+        self.assertEqual(me["email"], "t@example.com")
+        # /me/ now surfaces clerkId (null until a Clerk identity is linked).
+        self.assertIn("clerkId", me)
+        self.assertIsNone(me["clerkId"])
 
     def test_me_requires_auth(self):
         resp = self.client.get("/api/auth/me/")

@@ -16,8 +16,8 @@ class InventoryTests(APITestCase):
         InventoryItem.objects.create(name="Azithromycin", quantity=5, price=19.99, low_stock_threshold=10)
 
     def _auth(self, email):
-        resp = self.client.post("/api/auth/login/", {"email": email, "password": "pw123456"}, format="json")
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {resp.json()['access']}")
+        # Clerk owns identity now; authenticate directly as the user under test.
+        self.client.force_authenticate(user=User.objects.get(email=email))
 
     def test_low_stock_filter(self):
         self._auth("ph@example.com")

@@ -1,0 +1,268 @@
+/* ============================================================
+   Onboarding carousel + patient setup step — Frosted Care
+   This is a standalone full page: nothing above it supplies the
+   canvas, so the pearl gradient AND the two ambient orbs live here
+   (design.md §2 — orb opacity stays at .16).
+   Tokens come from styles/frosted.css. framer-motion is NOT
+   available — all motion is CSS.
+   ============================================================ */
+
+/* ---------- full-screen canvas + ambient orbs ---------- */
+.mai-ob-root {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #F7F7F9 0%, #F2F2F5 52%, #EDEDF1 100%);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  font-family: var(--font);
+  color: var(--ink);
+}
+.mai-ob-root::before,
+.mai-ob-root::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+.mai-ob-root::before {
+  top: 90px;
+  left: -90px;
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle at 40% 40%, rgba(143, 123, 216, .16), rgba(143, 123, 216, 0) 70%);
+}
+.mai-ob-root::after {
+  bottom: 60px;
+  right: -100px;
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle at 40% 40%, rgba(200, 168, 150, .16), rgba(200, 168, 150, 0) 70%);
+}
+.mai-ob-root > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- the one heavy-glass panel (design.md §5) ---------- */
+.mai-ob-card {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  padding: 20px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, .52);
+  border: 1px solid rgba(255, 255, 255, .8);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: 0 22px 44px -32px rgba(40, 30, 80, .7), inset 0 1px 0 rgba(255, 255, 255, .85);
+  animation: maiObIn 0.42s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes maiObIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- carousel viewport / track ---------- */
+.mai-ob-viewport { overflow: hidden; }
+.mai-ob-track {
+  display: flex;
+  width: 100%;
+  transition: transform 0.42s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.mai-ob-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+/* ---------- media: inset light glass, never a full-bleed hero ---------- */
+.mai-ob-media {
+  height: 200px;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: rgba(255, 255, 255, .46);
+  border: 1px solid rgba(255, 255, 255, .75);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+}
+.mai-ob-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* placeholder shown until /onboarding/*.png exist or on load error.
+   Single service tint — the Doctors band from design.md §3. */
+.mai-ob-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: linear-gradient(150deg, rgba(243, 238, 251, .8), rgba(232, 226, 247, .62));
+  color: #7B69B8;
+}
+.mai-ob-placeholder span {
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* ---------- text block ---------- */
+.mai-ob-text { padding: 22px 2px 0; }
+.mai-ob-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 40px;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+/* The headline is one League Spartan voice — no coloured serif accent. */
+.mai-ob-accent {
+  font: inherit;
+  font-style: normal;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.mai-ob-sub {
+  margin: 18px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+/* ---------- footer (dots over the action row) ---------- */
+.mai-ob-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 34px 2px 2px;
+}
+.mai-ob-dots { display: flex; align-items: center; }
+/* 8px dot, 44px hit box: transparent borders grow the clickable area while
+   background-clip keeps the painted pill at 8px (design.md §8). */
+.mai-ob-dot {
+  box-sizing: content-box;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 18px solid transparent;
+  border-left-width: 7px;
+  border-right-width: 7px;
+  border-radius: 999px;
+  background: rgba(29, 26, 40, .1);
+  background-clip: padding-box;
+  cursor: pointer;
+  transition: width 0.2s, background 0.2s;
+}
+.mai-ob-dot.is-active {
+  width: 22px;
+  background: var(--ink);
+  background-clip: padding-box;
+}
+
+/* ---------- buttons: ink primary + glass secondary (design.md §6) ---------- */
+.mai-ob-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  font-family: var(--font);
+  font-weight: 500;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s;
+}
+.mai-ob-btn-primary {
+  background: var(--ink);
+  color: #fff;
+}
+.mai-ob-btn-primary:hover:not(:disabled) { background: #2A2638; }
+.mai-ob-btn-primary:active:not(:disabled) { background: #14121C; }
+.mai-ob-btn-primary:disabled {
+  background: rgba(255, 255, 255, .45);
+  color: var(--ink-4);
+  cursor: not-allowed;
+}
+.mai-ob-btn-ghost {
+  background: rgba(255, 255, 255, .6);
+  border-color: rgba(255, 255, 255, .9);
+  color: var(--ink);
+}
+.mai-ob-btn-ghost:hover { background: rgba(255, 255, 255, .78); }
+
+/* Skip is a glass secondary sharing the action row with Next. */
+.mai-ob-actions,
+.mai-ob-setup-actions {
+  display: flex;
+  gap: 9px;
+}
+.mai-ob-actions > .mai-ob-btn,
+.mai-ob-setup-actions > .mai-ob-btn,
+.mai-ob-skip { flex: 1; }
+
+/* ---------- patient setup step ---------- */
+.mai-ob-setup {
+  padding: 6px 2px 2px;
+  animation: maiObFade 0.34s ease;
+}
+.mai-ob-setup-head { margin-bottom: 34px; }
+.mai-ob-setup-head .mai-ob-sub {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.mai-ob-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+.mai-ob-col-2 { grid-column: span 2; }
+.mai-ob-field { min-width: 0; }
+.mai-ob-field label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.mai-ob-field select { appearance: none; }
+.mai-ob-setup-actions { margin-top: 34px; }
+
+@keyframes maiObFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 560px) {
+  .mai-ob-grid { grid-template-columns: 1fr; }
+  .mai-ob-col-2 { grid-column: span 1; }
+  .mai-ob-media { height: 170px; }
+  .mai-ob-title { font-size: 32px; }
+}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .mai-ob-card,
+  .mai-ob-setup { animation: none; }
+  .mai-ob-track { transition: none; }
+  .mai-ob-dot,
+  .mai-ob-btn { transition: none; }
+}

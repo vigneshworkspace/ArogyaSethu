@@ -11,19 +11,23 @@ This file lives at the **main repo root** on purpose, even though the code you w
 
 This repo has two frontends side by side:
 1. A legacy Vite + React web app at the repo root (`App.tsx`, `components/`, `vite.config.ts`). **Ignore it. Not your target.**
-2. An Expo React Native app that currently only exists inside a git worktree at:
-   ```
-   .claude/worktrees/job-1-foundation-auth/app/
-   ```
-   **This is your target.** All file paths in this document (e.g. `app/app/(doctor)/index.tsx`) are relative to that worktree directory, not the repo root. `cd` into `.claude/worktrees/job-1-foundation-auth/` first, then treat that as your working directory for every command and path below.
+2. An Expo React Native app under `app/`. **This is your target.** All file paths in this document (e.g. `app/app/(doctor)/index.tsx`) are relative to whatever directory contains that `app/` folder — see below for how to find it.
 
-If that worktree no longer exists (it may have been merged and deleted), ask before proceeding — do not scaffold a brand-new Expo project from scratch to replace it.
+**First, check which of these two situations you're in:**
 
-Ignore the `CLAUDE.md` at that worktree's root — it describes the legacy Vite stack and is stale for this task. The real stack is the Expo app under `app/`, exactly as set up already (SDK 57, expo-router, TypeScript, React Native — no NativeWind, no Tailwind, no UI kit).
+- **If you already see an `app/` directory** at the root of your current checkout (containing `app/app/_layout.tsx`, `app/package.json`, etc.) — you're already in the right place. Treat your current root as the working directory for every path/command in this file. Skip to §1.
+- **If you do NOT see an `app/` directory** at your current root (e.g. you only see `App.tsx`, `components/`, `backend/` — the legacy Vite app) — you are on the wrong branch. The Expo scaffold lives on a branch called `worktree-job-1-foundation-auth`, pushed to `origin`. Run:
+  ```
+  git fetch origin worktree-job-1-foundation-auth
+  git checkout worktree-job-1-foundation-auth
+  ```
+  After checking out that branch, `app/` will exist at your repo root. Treat that root as the working directory for every path/command in this file (i.e. `app/app/(doctor)/index.tsx` is directly under your repo root — do not additionally prefix it with any worktree path). If that branch doesn't exist on `origin` when you check, stop and ask before scaffolding a brand-new Expo project from scratch — do not silently recreate it, it would diverge from other in-progress work on that branch.
 
-**Design source file:** `docs/design/Provider & Admin Screens.dc.html` (already saved at the repo root's `docs/design/`; copy it into the worktree's `docs/design/` too if it's not already there). Open and read the whole file with your file-read tool before writing any code.
+Ignore the `CLAUDE.md` at that branch's root — it describes the legacy Vite stack and is stale for this task. The real stack is the Expo app under `app/`, exactly as set up already (SDK 57, expo-router, TypeScript, React Native — no NativeWind, no Tailwind, no UI kit).
 
-**A companion job already done, read it for pattern reference:** `.claude/worktrees/job-1-foundation-auth/docs/superpowers/plans/job-9-patient-more-screens.md`. It ported a different design file (patient screens) into this same Expo app and already set up: font loading, the icon-porting strategy, the gradient strategy, and headless verification commands. **Check whether its setup steps (§2 in that file — installing `react-native-svg`, `expo-linear-gradient`, `expo-font`, the two Google Font packages, and the font-loading code in `app/app/_layout.tsx`) have already been applied.** If yes, do not repeat them — skip straight to §2 below and start from the mock-data file. If no (job-9 was never run), do that setup first, following job-9 §2.1 and §2.2 exactly, then continue here.
+**Design source file:** `docs/design/Provider & Admin Screens.dc.html` — present at the repo root's `docs/design/` on the `worktree-job-1-foundation-auth` branch. Open and read the whole file with your file-read tool before writing any code.
+
+**A companion job already done, read it for pattern reference:** `docs/superpowers/plans/job-9-patient-more-screens.md` (same branch, repo-root-relative path). It ported a different design file (patient screens) into this same Expo app and already set up: font loading, the icon-porting strategy, the gradient strategy, and headless verification commands. **Check whether its setup steps (§2 in that file — installing `react-native-svg`, `expo-linear-gradient`, `expo-font`, the two Google Font packages, and the font-loading code in `app/app/_layout.tsx`) have already been applied.** If yes, do not repeat them — skip straight to §2 below and start from the mock-data file. If no (job-9 was never run), do that setup first, following job-9 §2.1 and §2.2 exactly, then continue here.
 
 **What this design file actually contains:** the title says "Provider & Admin Screens" but it does **not** contain separate admin-portal screens (no stats dashboard, no user list, no triage log, no model board). It contains 9 screens: 5 doctor screens, 2 pharmacy screens, and 2 shared screens (used by any role). Build exactly those 9. Do not invent admin screens to match the title — they are simply not in this file.
 
